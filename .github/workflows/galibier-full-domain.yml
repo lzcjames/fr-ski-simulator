@@ -1,0 +1,114 @@
+name: Galibier-Thabor full linked-domain candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'resorts/galibier-thabor/full-domain.json'
+      - 'resorts/galibier-thabor/piste-reference.json'
+      - 'scripts/audit_full_domain.py'
+      - '.github/workflows/galibier-full-domain.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CONFIG: resorts/galibier-thabor/full-domain.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate full-domain profile and pinned Skill
+        run: |
+          git clone https://github.com/awoele/ski-resort-to-game.git .work/skill
+          git -C .work/skill checkout --detach 4f64120bb085d1dc8f8978b9cb65cf7e9e92fcd1
+          python -m pip install rasterio Pillow
+          python tests/test_generator.py -v
+          python tests/test_layered_terrain.py -v
+          python tests/test_ign_terrain.py -v
+          python tests/test_grid_codec.py -v
+          PYTHONPATH=scripts python -c 'from resort_config import load_config; import os; print(load_config(os.environ["CONFIG"]))'
+      - name: Fetch entire connected domain OSM geometry
+        run: |
+          mkdir -p .work/input
+          BBOX=$(python -c 'import json,sys; print(",".join(map(str,json.load(open(sys.argv[1]))["bbox"])))' "$CONFIG")
+          python .work/skill/scripts/fetch_osm.py --bbox "$BBOX" --source overpass --out .work/input/osm.json
+      - name: Real IGN 10 / 20 / 60 m terrain and full piste inventory
+        run: |
+          python scripts/layered_terrain.py --config "$CONFIG" --skill .work/skill --osm .work/input/osm.json --work .work/terrain --ign-wms --near-step 10
+          python scripts/audit_full_domain.py --config "$CONFIG" --data .work/terrain/layered-data.json --checklist resorts/galibier-thabor/piste-reference.json --out .work/terrain/coverage-audit.json
+      - name: Preserve geographic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: galibier-full-domain-evidence
+          path: |
+            .work/input/osm.json
+            .work/terrain/*-ign.tif
+            .work/terrain/layered-data.json
+            .work/terrain/layers-report.json
+            .work/terrain/data-report.json
+            .work/terrain/coverage-audit.json
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-v2-pinned-upstream
+          path: .work/upstream
+          run-id: '46990709682'
+          github-token: ${{ github.token }}
+      - name: Compile with released v2.1 engine and exact terrain checks
+        run: |
+          python scripts/engine_v2.py --template .work/upstream/avoriaz-current.review.html --config "$CONFIG" --data .work/terrain/layered-data.json --out .work/v2/galibier-thabor.html --engine-out .work/shared-v2.html
+          echo '9e91ea326e7ffe521bc126c5bedad55c25eab063fdaefd8ff2588a2a26378cb7  .work/shared-v2.html' | sha256sum --check
+      - name: Software WebGL2
+        run: |
+          CHROME=$(command -v google-chrome || command -v chromium)
+          test -n "$CHROME"
+          printf '#!/bin/bash\nexec "%s" --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n' "$CHROME" > .work/chrome
+          chmod +x .work/chrome
+          echo "CHROME_PATH=$PWD/.work/chrome" >> "$GITHUB_ENV"
+      - name: Desktop
+        id: desktop
+        continue-on-error: true
+        run: node .work/skill/scripts/qa_html.mjs --html .work/v2/galibier-thabor.html --out .work/desktop --width 960 --height 540 --backend webgl2 --timeout 180 --probe .work/skill/scripts/smoke_probe.js
+      - name: Mobile portrait
+        id: portrait
+        continue-on-error: true
+        run: node .work/skill/scripts/qa_html.mjs --html .work/v2/galibier-thabor.html --out .work/portrait --width 390 --height 844 --mobile --backend webgl2 --timeout 180 --probe scripts/mobile_probe.js
+      - name: Mobile landscape
+        id: landscape
+        continue-on-error: true
+        run: node .work/skill/scripts/qa_html.mjs --html .work/v2/galibier-thabor.html --out .work/landscape --width 844 --height 390 --mobile --backend webgl2 --timeout 180 --probe scripts/mobile_probe.js
+      - name: Mobile lift portrait
+        id: lift
+        continue-on-error: true
+        run: node .work/skill/scripts/qa_html.mjs --html .work/v2/galibier-thabor.html --out .work/lift --width 390 --height 844 --mobile --backend webgl2 --timeout 180 --probe scripts/mobile_lift_probe.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: galibier-full-domain-candidate
+          path: |
+            .work/v2/
+            .work/shared-v2.html
+            .work/desktop/
+            .work/portrait/
+            .work/landscape/
+            .work/lift/
+            .work/terrain/coverage-audit.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Require actual browser tests
+        if: always()
+        run: |
+          test "${{ steps.desktop.outcome }}" = success
+          test "${{ steps.portrait.outcome }}" = success
+          test "${{ steps.landscape.outcome }}" = success
+          test "${{ steps.lift.outcome }}" = success

@@ -80,7 +80,8 @@ def check_bundle(compiled,src,raw,cfg):
     data=json.loads(re.search(r"^const AVZ_DATA = (.*);$",src,re.M)[1])
     meta=json.loads(re.search(r"^const FR_RESORT = (.*);$",src,re.M)[1])
     if decode_data(data)!=expected:raise ValueError("terrain or route data changed")
-    if [g["step"] for g in expected["grids"]]!=[5,20,60] or len(raw["grids"])!=3 or expected["grids"]!=raw["grids"]:
+    steps=[cfg.get("terrain",{}).get("nearStep",5),20,60]
+    if [g["step"] for g in expected["grids"]]!=steps or len(raw["grids"])!=3 or expected["grids"]!=raw["grids"]:
         raise ValueError("three IGN layers must survive preparation")
     if meta["engineVersion"]!=2 or meta["pbKey"]!=cfg["slug"]+"-v2-preview-pb":raise ValueError("v2 namespace mismatch")
     if "lidar" in expected or re.search(r"^AVZ_DATA\.lidar\s*=",src,re.M):raise ValueError("foreign LiDAR")

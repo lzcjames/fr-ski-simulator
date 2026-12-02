@@ -25,10 +25,13 @@ def load_config(path):
     if not isinstance(dem["zoom"],int) or not 0 <= dem["zoom"] <= 18 or not 0 <= dem["padding"] <= 5000:
         raise ValueError("invalid DEM zoom or padding")
     build = cfg.setdefault("build", {})
-    for key, default, lo, hi in (("maxCourses",8,1,30),("maxStarts",12,1,50)):
+    for key, default, lo, hi in (("maxCourses",8,1,120),("maxStarts",12,1,120)):
         v=build.setdefault(key,default)
         if type(v) is not int or not lo<=v<=hi:
             raise ValueError("invalid "+key)
+    terrain=cfg.get("terrain",{})
+    if terrain.get("nearStep",5) not in (5,10,15):
+        raise ValueError("invalid near terrain spacing")
     preview=cfg.setdefault("preview",{})
     primary=preview.setdefault("primaryCourse",None)
     if primary is not None and (not isinstance(primary,str) or not primary.strip()):

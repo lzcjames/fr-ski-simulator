@@ -1,0 +1,36 @@
+{
+  "resort": "Galibier-Thabor",
+  "slug": "galibier-thabor",
+  "sector": "Valloire Sétaz – Crey du Quart – Valmeinier Crey du Quart – Gros Crey / Sandonière",
+  "status": "full linked-domain candidate; coverage audit required before release",
+  "bbox": [
+    6.413,
+    45.128,
+    6.541,
+    45.196
+  ],
+  "origin": [
+    6.477,
+    45.162
+  ],
+  "dem": {
+    "source": "ign",
+    "step": 10,
+    "zoom": 13,
+    "padding": 150
+  },
+  "terrain": {
+    "nearStep": 10
+  },
+  "skillCommit": "4f64120bb085d1dc8f8978b9cb65cf7e9e92fcd1",
+  "build": {
+    "maxCourses": 120,
+    "maxStarts": 100
+  },
+  "preview": {
+    "primaryCourse": null,
+    "includeGradeReview": false,
+    "regionLabel": "FRANCE / MAURIENNE",
+    "wetBelow": 1500
+  }
+}
