@@ -16,6 +16,8 @@ on:
       - 'scripts/fpv_v2_fix.py'
       - 'scripts/mobile_lift_fix.py'
       - 'scripts/mobile_lift_probe.js'
+      - 'scripts/tablet_performance.py'
+      - 'scripts/tablet_performance_probe.js'
       - 'scripts/v2_features_probe.js'
 permissions:
   contents: read
@@ -62,7 +64,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.include) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 70
     env:
       RESORT: ${{ matrix.resort }}
     steps:
@@ -129,6 +131,20 @@ jobs:
         id: lift_landscape
         continue-on-error: true
         run: node .work/skill/scripts/qa_html.mjs --html ".work/v2/$RESORT.html" --out .work/lift-landscape --width 844 --height 390 --mobile --backend webgl2 --timeout 180 --probe scripts/mobile_lift_probe.js
+      - name: iPad-style high-DPR browser performance controls
+        id: tablet
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('.work/skill/scripts/qa_html.mjs')
+          s=p.read_text()
+          old="await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });"
+          assert s.count(old)==1
+          s=s.replace(old,"await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', platform: 'MacIntel' });\n  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile });")
+          p.with_name('qa_tablet.mjs').write_text(s)
+          PY
+          node .work/skill/scripts/qa_tablet.mjs --html ".work/v2/$RESORT.html" --out .work/tablet --width 1180 --height 820 --mobile --backend webgl2 --timeout 180 --probe scripts/tablet_performance_probe.js
       - name: Preserve candidate and browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -144,6 +160,7 @@ jobs:
             .work/features-mobile/
             .work/lift-portrait/
             .work/lift-landscape/
+            .work/tablet/
           if-no-files-found: warn
           retention-days: 30
       - name: Require all browser gates
@@ -156,6 +173,7 @@ jobs:
           test "${{ steps.features_mobile.outcome }}" = success
           test "${{ steps.lift_portrait.outcome }}" = success
           test "${{ steps.lift_landscape.outcome }}" = success
+          test "${{ steps.tablet.outcome }}" = success
   archive-upstream:
     needs: matrix
     runs-on: ubuntu-latest

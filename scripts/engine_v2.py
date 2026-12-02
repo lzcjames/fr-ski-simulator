@@ -16,10 +16,11 @@ from resort_config import load_config
 from grid_codec import decode_data
 from fpv_v2_fix import patch_fpv
 from mobile_lift_fix import patch_mobile_lift
+from tablet_performance import patch_tablet_performance
 
 UPSTREAM_SHA="1f41cd96d76c5ac30a371aa890bd6378806fd7d7340e0241e35d6fc002f86c70"
 VERSION=2
-REVISION='2.0.2'
+REVISION='2.1.0'
 
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 
@@ -55,7 +56,7 @@ def compile_engine(raw):
   window.__frGpuPreflight = {available:frTextureLimit,required:18,accepted:frTextureLimit>=18};
   if (frTextureLimit < 18) { console.warn('WebGPU adapter has insufficient sampled textures; using WebGL2'); return null; }
   const device = await adapter.requestDevice({ requiredLimits: { maxSampledTexturesPerShaderStage: 18 } });""")
-    src=patch_mobile_lift(patch_fpv(src))
+    src=patch_tablet_performance(patch_mobile_lift(patch_fpv(src)))
     compiled=compile_v1(src)
     if re.search(r"^AVZ_DATA\.lidar\s*=",compiled,re.M):raise ValueError("foreign LiDAR mutation survived")
     validate_slots(compiled)

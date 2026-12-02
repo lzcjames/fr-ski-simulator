@@ -45,7 +45,7 @@ def main():
             cfg=load_config(Path("resorts")/slug/"config.json")
             if pack_engine(compiled,data,cfg)!=src:raise ValueError("game differs from independently packed shared engine")
         modes=[("desktop",(960,540),False),("portrait",(390,844),True),("landscape",(844,390),True)]
-        if a.four:modes += [("features-desktop",(960,540),False),("features-mobile",(390,844),True),("lift-portrait",(390,844),True),("lift-landscape",(844,390),True)]
+        if a.four:modes += [("features-desktop",(960,540),False),("features-mobile",(390,844),True),("lift-portrait",(390,844),True),("lift-landscape",(844,390),True),("tablet",(1180,820),True)]
         for mode,size,mobile in modes:
             r=passed(d/mode)
             if (r["width"],r["height"])!=size or r["mobile"]!=mobile or r["bytes"]!=game.stat().st_size:raise ValueError("unexpected test dimensions or game size")
@@ -60,6 +60,11 @@ def main():
                 required={"Hidden away from station","Correct nearby lift","Hidden in menu","Board touch target hit test","Actual lift riding","Summit touch target hit test","Arrived near actual upper station","Simulation running"}
                 if not required<=checks.keys() or not all(checks[k] is True for k in required) or r.get("consoleErrors"):
                     raise ValueError("missing actual mobile lift interaction evidence")
+            if mode=="tablet":
+                checks={c["label"]:c["passed"] for c in r["probe"]["checks"]}
+                required={"iPadOS desktop UA and touch detected","Fresh iPad starts automatic balanced or lower","Actual FPS metrics exposed","FPS meter visible","60 FPS selectable","Explicit high remains available","Auto restores safe iPad tier","30 FPS selectable","Resolution governor lowers capped target pixels","Ready after settings changes"}
+                if not required<=checks.keys() or not all(checks[k] is True for k in required) or r.get("consoleErrors"):
+                    raise ValueError("missing tablet performance control evidence")
         for mode in ("portrait","landscape"):
             dst=a.stage/slug/mode
             shutil.copytree(d/mode,dst)
@@ -68,7 +73,7 @@ def main():
     rows=collect(a.stage,Path("resorts"),a.out)
     for r in rows:
         r["engineVersion"]=2;r["engineSha256"]=engine_sha;r["upstreamSha256"]=UPSTREAM_SHA
-        if a.four:r["engineRevision"]=REVISION;r["qa"]["firstPersonDesktop"]=True;r["qa"]["firstPersonMobile"]=True;r["qa"]["liftPortrait"]=True;r["qa"]["liftLandscape"]=True
+        if a.four:r["engineRevision"]=REVISION;r["qa"]["firstPersonDesktop"]=True;r["qa"]["firstPersonMobile"]=True;r["qa"]["liftPortrait"]=True;r["qa"]["liftLandscape"]=True;r["qa"]["tabletPerformance"]=True
         r["qa"]["desktop"]=True
     template=Path("site/index.html").read_text(encoding="utf-8").replace("ENGINE PREVIEW","ENGINE V2.0 PREVIEW").replace("轻量模式调整部分视觉纹理分辨率，保持地形与滑雪物理不变，目前仅通过桌面模拟验证。","新版引擎基于作者最新授权版本，已通过桌面和手机横竖屏模拟测试。")
     if a.four:template=template.replace("ENGINE V2.0 PREVIEW","ENGINE V"+REVISION+" PREVIEW")
