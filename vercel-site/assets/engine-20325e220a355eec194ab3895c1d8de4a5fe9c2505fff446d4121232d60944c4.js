@@ -381,12 +381,22 @@ const Quality = (() => {
     { name: '均衡', maxDpr: 1.25, maxPx: 1.2e6, floor: 0.75, shadow: 1536, blur: true, dust: 0.75, glitter: 0.7, far: 460, bloom: 6 },
     { name: '流畅', maxDpr: 1, maxPx: 0.7e6, floor: 0.6, shadow: 1024, blur: false, dust: 0.5, glitter: 0.45, far: 380, bloom: 5 },
   ];
-  const KP = 'cs.q.pick', KA = 'cs.q.auto';
-  const Q = { LEVELS, pick: 0, tier: 0, guess: 0, gpu: '', why: '', L: LEVELS[0], subs: [], downs: 0, ups: 0 };
+  const KP = 'cs.q.pick', KA = 'cs.q.auto.v21', KF = 'cs.q.fps.v21';
+  const Q = { LEVELS, pick: 'auto', tier: 0, guess: 0, gpu: '', why: '', L: LEVELS[0], subs: [], downs: 0, ups: 0, ipad: false, target: 60, metrics: null };
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const put = k => v => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } if (Q.keep) Q.keep(k, v == null ? '' : v); };
   const handheld = () => !!(window.matchMedia && matchMedia('(pointer: coarse) and (hover: none)').matches);
 
+  // iPadOS desktop-style Safari can identify itself as Macintosh; touch is the discriminator.
+  Q.isIPad = () => /iPad/i.test(navigator.userAgent || '') ||
+    (/MacIntel|Macintosh/i.test((navigator.platform || '')+' '+(navigator.userAgent || '')) && navigator.maxTouchPoints > 1);
+  Q.autoTier = (learned, guess, ipad) => Math.max(ipad ? 1 : 0, learned == null ? guess : learned);
+  Q.setTarget = function (fps) {
+    if (fps !== 30 && fps !== 60) return false;
+    Q.target=fps; put(KF)(String(fps));
+    for (const f of Q.subs) try { f(Q.tier,'target'); } catch(e) { console.warn('Quality',e); }
+    return true;
+  };
   // the GPU's own name (the page can usually read it), sorted into a first guess. Only phones are guessed down: a computer starts at 高
   function gpuName() {
     try {
@@ -417,15 +427,21 @@ const Quality = (() => {
   // before anything is built: the pick, the level an automatic device settled at, or the guess
   Q.decide = function () {
     const qs = new URLSearchParams(location.search), forced = qs.get('quality');
-    const p = get(KP); Q.pick = p === '0' || p === '1' || p === '2' ? +p : p === 'auto' ? 'auto' : 0;
-    const phone = handheld(); Q.gpu = gpuName();
+    const p = get(KP);
+    Q.ipad=Q.isIPad();
+    const explicit = forced === '0' || forced === '1' || forced === '2';
+    Q.pick = explicit ? +forced : p === '0' || p === '1' || p === '2' ? +p : 'auto';
+    const fps=qs.get('fps'), storedFps=get(KF);
+    Q.target = fps === '30' || fps === '60' ? +fps : storedFps === '30' || storedFps === '60' ? +storedFps : Q.ipad ? 30 : 60;
+    const phone = handheld() || Q.ipad; Q.gpu = gpuName();
     let [g, why] = Q.classify(Q.gpu, phone);
     if (phone && ((navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4)) { g = Math.max(g, 1); why += ', small memory/cpu'; }
     
+    if (Q.ipad) { g=Math.max(g,1); why += ', iPad safe start'; }
     Q.guess = g;
     const a = get(KA), learned = a === '0' || a === '1' || a === '2' ? +a : null;
-    Q.tier = forced != null && LEVELS[+forced] ? +forced : Q.pick !== 'auto' ? Q.pick : learned != null ? learned : g;
-    Q.why = forced != null ? 'address' : Q.pick !== 'auto' ? 'picked' : learned != null ? 'remembered' : why;
+    Q.tier = Q.pick !== 'auto' ? Q.pick : Q.autoTier(learned,g,Q.ipad);
+    Q.why = explicit ? 'address' : Q.pick !== 'auto' ? 'picked' : learned != null ? 'remembered' : why;
     Q.L = LEVELS[Q.tier];
     return Q.tier;
   };
@@ -438,7 +454,7 @@ const Quality = (() => {
   }
   // the governor: this device cannot hold its frame rate even drawn smaller (+1), or has had room to spare for a long while (-1)
   Q.step = function (d) {
-    if (!Q.auto()) return false;
+    if (!Q.auto() || (Q.ipad && d < 0 && Q.tier <= 1)) return false;
     if (d > 0 ? !set(Q.tier + 1, 'gov') : !set(Q.tier - 1, 'gov')) return false;
     d > 0 ? Q.downs++ : Q.ups++;
     put(KA)(String(Q.tier));
@@ -448,7 +464,7 @@ const Quality = (() => {
   Q.cycle = function () {
     const order = ['auto', 0, 1, 2], next = order[(order.indexOf(Q.pick) + 1) % order.length];
     Q.pick = next; put(KP)(next === 'auto' ? 'auto' : String(next));
-    const a = get(KA), t = next !== 'auto' ? next : a === '0' || a === '1' || a === '2' ? +a : Q.guess;
+    const a = get(KA), t = next !== 'auto' ? next : Q.autoTier(a === '0' || a === '1' || a === '2' ? +a : null,Q.guess,Q.ipad);
     if (!set(t, 'pick')) for (const f of Q.subs) try { f(Q.tier, 'pick'); } catch (e) { }
     return Q.pick;
   };
@@ -25637,16 +25653,18 @@ function loop(now) {
   requestAnimationFrame(loop);
   Sound.syncPause();
   if (App.gfx && App.gfx.lost) { UI.lost(); return; }                    // the graphics device was taken away: the interface says so, and offers to start over
-  if (!App.ready || App.paused || XR.active || document.hidden || App.previewVisible === false) { lastT = now; if (App.ready && App.paused && !XR.active && !document.hidden && !Sound.pauseBlocked()) { try { Sound.frame(); } catch (e) { } } return; }       // (in the headset its own frames drive the game: 21_xr.js)
-  const raw = (now - lastT) / 1000, dt = clamp(raw, 1 / 240, 1 / 20); lastT = now;
-  try { tick(dt * App.resumeK, true); UI.frame(dt); govern(now, raw); } catch (e) { App.ready = false; reportError(e); }
+  if (!App.ready || App.paused || XR.active || document.hidden || App.previewVisible === false) { lastT = now; frResetSample(); if (App.ready && App.paused && !XR.active && !document.hidden && !Sound.pauseBlocked()) { try { Sound.frame(); } catch (e) { } } return; }       // (in the headset its own frames drive the game: 21_xr.js)
+  const raw = (now - lastT) / 1000;
+  if (Quality.target === 30 && raw < 1 / 30 - 0.002) return;
+  const dt = clamp(raw, 1 / 240, 1 / 20); lastT = now;
+  try { tick(dt * App.resumeK, true); UI.frame(dt); frMeasureFrame(raw); govern(now, raw); } catch (e) { App.ready = false; reportError(e); }
 }
 function fit() {
   if (XR.active) return;                                                // (the headset sets the size of what is drawn while it is on)
-  const PL = self.COLD_SMOKE || {}, L = Quality.L; View.measure(); let k = Math.min(devicePixelRatio || 1, PL.maxDpr || 2, L.maxDpr) * Render.scale;
+  const PL = self.COLD_SMOKE || {}, L = Quality.L; View.measure(); let k = Math.min(devicePixelRatio || 1, PL.maxDpr || 2, L.maxDpr);
   // a very large display is drawn at no more than about 2400 x 1400 and stretched: past that the extra pixels cost far more than they show
   // (and a lower Quality level asks for fewer still)
-  const px = View.w * View.h * k * k, cap = +QS.get('maxpx') || Math.min(PL.maxPx || 3.4e6, L.maxPx); if (px > cap) k *= Math.sqrt(cap / px);
+  const px = View.w * View.h * k * k, cap = +QS.get('maxpx') || Math.min(PL.maxPx || 3.4e6, L.maxPx); if (px > cap) k *= Math.sqrt(cap / px); k *= Render.scale;
   const w = +QS.get('w') || Math.round(View.w * k), h = +QS.get('h') || Math.round(View.h * k);
   Render.resize(Math.max(64, w), Math.max(64, h));
 }
@@ -25654,18 +25672,41 @@ function fit() {
 // and it goes back up when there is room again. If even that is not enough, the Quality level steps down (00c_quality.js; only while it is
 // on 自动) and the picture starts again at full size for that level; after a long while with room to spare it may step back up, once
 const Gov = { on: QS.get('gov') !== '0' && !QS.get('w'), acc: 0, n: 0, slow: 0, fast: 0, last: 0, downs: 0, t0: 0, calm: 0 };
+const FrSample={seconds:0,frames:0};
+function frResetSample(){
+  FrSample.seconds=FrSample.frames=0;
+  Gov.acc=Gov.n=0; Gov.t0=0; Gov.slow=Gov.fast=Gov.calm=0;
+}
+function frMeasureFrame(raw){
+  if (!(raw>0)) return;
+  FrSample.seconds+=raw;FrSample.frames++;
+  if(FrSample.seconds<1)return;
+  const fps=FrSample.frames/FrSample.seconds;
+  Quality.metrics={fps:Math.round(fps*10)/10,target:Quality.target,tier:Quality.tier,
+    scale:Render.scale,width:Render.W,height:Render.H,backend:App.gfx?.caps?.backend||null,
+    samples:FrSample.frames,elapsed:FrSample.seconds};
+  FrSample.seconds=FrSample.frames=0;
+  const el=document.getElementById('fr-fps-meter');
+  if(el) {
+    el.hidden=!(Quality.ipad||QS.get('perf')==='1');
+    const text=Math.round(fps)+' FPS / '+Quality.target+' · '+Math.round(Render.scale*100)+'%';
+    if(el.textContent!==text)el.textContent=text;
+    el.title=Render.W+' × '+Render.H+' · '+(Quality.metrics.backend||'');
+  }
+}
 function govern(now, raw) {
-  if (!Gov.on || raw > 1) return;                                         // (a tab coming back to the front is not a slow frame)
+  if (!Gov.on || !(raw > 0)) return;                                         // (a tab coming back to the front is not a slow frame)
   if (!Gov.t0) Gov.t0 = now; if (now - Gov.t0 < 3000) return;             // the first seconds are still compiling and warming up
   Gov.acc += raw; Gov.n++; if (Gov.acc < 1) return;
   const avg = Gov.acc / Gov.n; Gov.acc = 0; Gov.n = 0;
-  if (avg > 1 / 50) { Gov.slow++; Gov.fast = 0; } else if (avg < 1 / 57) { Gov.fast++; Gov.slow = 0; } else { Gov.slow = 0; Gov.fast = 0; }
+  const slowFps=Quality.target===30?27:50, fastFps=Quality.target===30?29:57;
+  if (avg > 1 / slowFps) { Gov.slow++; Gov.fast = 0; } else if (avg < 1 / fastFps) { Gov.fast++; Gov.slow = 0; } else { Gov.slow = 0; Gov.fast = 0; }
   const floor = Quality.L.floor;
-  if (Gov.slow >= 2 && Render.scale > floor) { Render.scale = Math.max(floor, Render.scale * (avg > 1 / 36 ? 0.8 : 0.9)); Gov.slow = 0; Gov.downs++; Gov.last = now; fit(); }
+  if (Gov.slow >= 2 && Render.scale > floor) { Render.scale = Math.max(floor, Render.scale * (avg > 1 / (Quality.target===30?20:36) ? 0.8 : 0.9)); Gov.slow = 0; Gov.downs++; Gov.last = now; fit(); }
   else if (Gov.slow >= 2 && Quality.step(1)) { Render.scale = 1; Gov.slow = 0; Gov.fast = 0; Gov.downs = 0; Gov.calm = 0; Gov.last = now; App.applyQuality(); }
   else if (Gov.fast >= 12 && Render.scale < 1 && Gov.downs < 5 && now - Gov.last > 20000) { Render.scale = Math.min(1, Render.scale * 1.08); Gov.fast = 0; Gov.last = now; fit(); }
   // (a level back up: a full minute at full size, every second of it with room to spare, and only once a visit)
-  if (avg < 1 / 57 && Render.scale >= 1) Gov.calm++; else Gov.calm = 0;
+  if (avg < 1 / fastFps && Render.scale >= 1) Gov.calm++; else Gov.calm = 0;
   if (Gov.calm >= 60 && Quality.ups < 1 && Quality.tier > 0 && now - Gov.last > 60000 && Quality.step(-1)) { Gov.calm = 0; Gov.fast = 0; Gov.last = now; App.applyQuality(); }
 }
 // a Quality level into the modules that read it once (the rest read Quality.L as they draw). first: before anything is built
@@ -25678,7 +25719,11 @@ App.applyQuality = function (first) {
   if (App.ready && !QS.get('w')) fit();
   if (App.redraw) App.redraw();
 };
-Quality.on((t, from) => { if (from === 'pick') { Render.scale = 1; Gov.slow = Gov.fast = Gov.downs = Gov.calm = 0; } App.applyQuality(); });
+Quality.on((t, from) => {
+  if(from==='target'){frResetSample();return;}
+  if (from === 'pick') { Render.scale = 1; Gov.slow = Gov.fast = Gov.downs = Gov.calm = 0; frResetSample(); }
+  App.applyQuality();
+});
 App.gov = Gov;
 // If WebGPU starts but the game cannot be built on it (a stricter shader compiler than the ones it was tested on, say), start again on WebGL2
 // rather than leave an error on a black page. Once per visit: the choice is kept for the tab, and in the address.
@@ -26163,7 +26208,8 @@ const AVZMap = (() => {
     frLiftBtn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();frUseLift();frLiftBtn.blur();});
     mini.appendChild(frLiftBtn);
     navCard = document.createElement('div'); navCard.className = 'avz-routehud'; navCard.dataset.mode = 'free';
-    navCard.innerHTML = '<div class="avz-routehud-mode">自由滑行</div><div class="avz-mini-name"></div><div class="avz-mini-meta"></div>';
+    navCard.innerHTML = '<div class="avz-routehud-mode">自由滑行</div><div class="avz-mini-name"></div><div class="avz-mini-meta"></div><small id="fr-fps-meter" hidden style="display:block;margin-top:3px;font:400 10px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none">— FPS</small>';
+    navCard.querySelector('#fr-fps-meter').style.removeProperty('display');
     navMode = navCard.children[0]; capA = navCard.children[1]; capB = navCard.children[2];
     const dock = document.createElement('div'); dock.className = 'avz-hud-dock';
     dock.appendChild(hud.querySelector('.spd')); dock.appendChild(hud.querySelector('.drop')); hud.appendChild(dock); hud.appendChild(navCard);
@@ -26796,7 +26842,7 @@ const drawMap=()=>{
       h += block('天色 · TIME', choices([['auto', '自动'], ['dawn', '黎明'], ['day', '白天'], ['golden', '傍晚'], ['sunset', '日落'], ['dusk', '黄昏'], ['night', '夜晚']].map(q => tx('data-time', q[0], q[0] === cur, q[1])).join('')));
       if (W) h += block('天气 · WEATHER', choices([['auto', '自动']].concat(W.levels).map(q => tx('data-wx', q[0], W.auto ? q[0] === 'auto' : q[0] === W.level, q[1])).join('')));
       if (typeof AVZ_BGM !== 'undefined') h += block('音乐 · MUSIC', choices(AVZ_BGM.list.map((q, i) => tx('data-bgm', i, i === AVZ_BGM.id, q.n)).join('')));
-      h += block('声音与显示 · AUDIO / DISPLAY', '<div class="avz-setting-field" data-language-field>' + I18N.pickerHTML('avz-settings-lang') + '</div>' + choices(tx('data-act', 'snd1', Sound.on, '声音开') + tx('data-act', 'snd0', !Sound.on, '静音') + tx('data-act', 'fs', !!document.fullscreenElement, document.fullscreenElement ? '退出全屏' : '全屏') + (typeof Quality !== 'undefined' ? tx('data-act', 'q', Quality.pick !== 'auto', Quality.label()) : '')));
+      h += block('声音与显示 · AUDIO / DISPLAY', '<div class="avz-setting-field" data-language-field>' + I18N.pickerHTML('avz-settings-lang') + '</div>' + choices(tx('data-act', 'snd1', Sound.on, '声音开') + tx('data-act', 'snd0', !Sound.on, '静音') + tx('data-act', 'fs', !!document.fullscreenElement, document.fullscreenElement ? '退出全屏' : '全屏') + (typeof Quality !== 'undefined' ? tx('data-act', 'q', Quality.pick !== 'auto', Quality.label()) + tx('data-act','fps30',Quality.target===30,'30 FPS') + tx('data-act','fps60',Quality.target===60,'60 FPS') : '')));
       h += block('滑行与镜头 · RIDE / CAMERA', choices(tx('data-act', 'guide', guideOn, '雪道辅助 · ' + (guideOn ? '开' : '关')) + tx('data-act', 'again', false, '回到起点') + tx('data-act', 'title', false, '回到首页') + tx('data-act', 'tut', false, '重新开始新手引导')));
       h += '</div>';
     }
@@ -26812,7 +26858,7 @@ const drawMap=()=>{
     if (a === 'photo') { setOpen(false); setPhoto(true); return; }
     if (a === 'again') { setOpen(false); again(); return; }
     if (a === 'title') { setOpen(false); const b = document.getElementById('m-top'); if (b) b.click(); return; }
-    if (a === 'snd1' || a === 'snd0') UI.sound(a === 'snd1'); else if (a === 'fs') { UI.fullscreen(); setTimeout(() => { if (open) paintList(); }, 400); } else if (a === 'q') Quality.cycle(); else if (a === 'tut') { AVZ_TUT.replay(); say(Game.mode === 'run' ? '关闭菜单后开始新手引导' : '出发后开始新手引导', 2.8); }
+    if (a === 'snd1' || a === 'snd0') UI.sound(a === 'snd1'); else if (a === 'fs') { UI.fullscreen(); setTimeout(() => { if (open) paintList(); }, 400); } else if (a === 'q') Quality.cycle(); else if (a === 'fps30' || a === 'fps60') Quality.setTarget(a==='fps30'?30:60); else if (a === 'tut') { AVZ_TUT.replay(); say(Game.mode === 'run' ? '关闭菜单后开始新手引导' : '出发后开始新手引导', 2.8); }
     else if (a === 'guide') { setGuide(!guideOn, true); }
     if (open) paintList(); };
   const setTab = (t) => {
@@ -27709,6 +27755,7 @@ const AVZUIFinish = (() => {
     if(d.act==='snd0')return !Sound.on;
     if(d.act==='fs'||b.id==='o-fs')return !!document.fullscreenElement;
     if(b.id==='o-snd')return !!Sound.on;
+    if(d.act==='fps30'||d.act==='fps60')return Quality.target===+d.act.slice(3);
     if(d.act==='q'||b.id==='o-q')return typeof Quality!=='undefined'&&Quality.pick!=='auto';
     // BGM already owns its real aria/.on state. Preserve it without calling or wrapping audio.
     if(d.mbgm!=null)return b.classList.contains('on');

@@ -5,52 +5,52 @@
       "slug": "alpe-d-huez",
       "play": "games/alpe-d-huez/online.html",
       "offline": "games/alpe-d-huez/index.html",
-      "offlineBytes": 7439427,
+      "offlineBytes": 7442252,
       "onlineBytes": 3330742,
-      "onlineSha256": "393e1b429b66896ad86ba7a1298f3365148a7987de1761acd799f6be854f7191",
+      "onlineSha256": "d8e72ba257c9e540335c2123305076c44fe9ad096e6c979a0349b90bf8c72d7e",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
         "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-e35bbe570d3063c3ad9110e5677a5898658b50c2d235f3e85dec199f451fc0a7.js"
+        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
       ]
     },
     {
       "slug": "galibier-thabor",
       "play": "games/galibier-thabor/online.html",
       "offline": "games/galibier-thabor/index.html",
-      "offlineBytes": 7804699,
+      "offlineBytes": 7807524,
       "onlineBytes": 3696014,
-      "onlineSha256": "60ecf3addbcb396a1d3d2cebb9613ca2115eeb3ee4ecae087f60b6f917c5c71a",
+      "onlineSha256": "7cdf5c084af96558d1e6aa984efe7f9a9093ea1d9087d614f6594af3fb37cc12",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
         "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-e35bbe570d3063c3ad9110e5677a5898658b50c2d235f3e85dec199f451fc0a7.js"
+        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
       ]
     },
     {
       "slug": "les-deux-alpes",
       "play": "games/les-deux-alpes/online.html",
       "offline": "games/les-deux-alpes/index.html",
-      "offlineBytes": 7358582,
+      "offlineBytes": 7361407,
       "onlineBytes": 3249897,
-      "onlineSha256": "9867a73a31f3ffe74b35abd02a0bbe69aab1d9d12dab246f9768023c8899eca0",
+      "onlineSha256": "4296308490aa0faab37cf0e4aa80fe73a707feca0a8c48a61442922e840fd96c",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
         "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-e35bbe570d3063c3ad9110e5677a5898658b50c2d235f3e85dec199f451fc0a7.js"
+        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
       ]
     },
     {
       "slug": "val-thorens",
       "play": "games/val-thorens/online.html",
       "offline": "games/val-thorens/index.html",
-      "offlineBytes": 7266544,
+      "offlineBytes": 7269369,
       "onlineBytes": 3157859,
-      "onlineSha256": "da732cfa1cdb0b5a4b98d61b5552f083ccdd39d8e68a84733c3464b85e66302e",
+      "onlineSha256": "0cdc215be677e18a9590e746619c7ffed5c0a4e6c45dcc4694bfeb8e1d018185",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
         "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-e35bbe570d3063c3ad9110e5677a5898658b50c2d235f3e85dec199f451fc0a7.js"
+        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
       ]
     }
   ],
@@ -61,9 +61,9 @@
       "bytes": 1496
     },
     {
-      "path": "assets/engine-e35bbe570d3063c3ad9110e5677a5898658b50c2d235f3e85dec199f451fc0a7.js",
-      "sha256": "e35bbe570d3063c3ad9110e5677a5898658b50c2d235f3e85dec199f451fc0a7",
-      "bytes": 3219530
+      "path": "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js",
+      "sha256": "20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4",
+      "bytes": 3222355
     },
     {
       "path": "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
