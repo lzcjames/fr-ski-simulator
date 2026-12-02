@@ -1,0 +1,32 @@
+name: Tablet performance policy unit tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'scripts/tablet_performance.py'
+      - 'tests/test_tablet_policy.py'
+      - '.github/workflows/tablet-policy.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-v2-pinned-upstream
+          path: .work/upstream
+          run-id: '45914214557'
+          github-token: ${{ github.token }}
+      - name: Test actual patched resolution and frame policy
+        run: python tests/test_tablet_policy.py .work/upstream/avoriaz-current.review.html
