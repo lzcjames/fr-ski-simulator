@@ -73,10 +73,18 @@ console.log('PASS 30/60 frame cadence and measured render intervals');
 Gov.on=true;Quality.setTarget(30);Render.scale=1;frResetSample();
 for(let i=1;i<=600;i++)govern(i*1000/30,1/30);
 assert.equal(Render.scale,1);
-frResetSample();Render.scale=1;
-for(let i=1;i<=300;i++)govern(i*50,.05);
-assert.ok(Render.scale<1);
-console.log('PASS 30 target does not penalize 30 FPS; low rate reduces scale');
+frResetSample();Render.scale=1;fit();
+const initialTier=Quality.tier, initialPixels=Render.W*Render.H;
+let reductions=0;
+for(let i=1;i<=300;i++){
+  const tier=Quality.tier,scale=Render.scale;
+  govern(i*50,.05);
+  if(Quality.tier>tier||Render.scale<scale)reductions++;
+}
+assert.ok(reductions>0,'low rate must trigger a scale or tier reduction');
+assert.ok(Quality.tier>=initialTier);
+assert.ok(Render.W*Render.H<initialPixels,'low rate must reduce actual render pixels');
+console.log('PASS 30 target preserves 30 FPS; low rate reduces pixels '+initialPixels+' -> '+Render.W*Render.H+' with '+reductions+' reductions');
 """
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/"tablet.cjs"
