@@ -45,7 +45,9 @@ def decode_grid(g):
 
 def decode_data(data):
     out=copy.deepcopy(data)
-    out["grids"]=[decode_grid(g) for g in out["grids"]]
+    from domain_codec import GRID,decode_grid_exact,decode_mask
+    out["grids"]=[decode_grid_exact(g) if g.get("codec")==GRID else decode_grid(g) for g in out["grids"]]
+    if out.get("mask",{}).get("codec"):out["mask"]=decode_mask(out["mask"])
     if "gridRefs" in out:
         grids=out["grids"]
         refs=out.pop("gridRefs")
