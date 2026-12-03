@@ -18887,7 +18887,7 @@ const shopCanopy = q => {
             for (const rp of ropes) for (let j = 0; j < NS; j++) ribbon(at(j / NS, rp[0], rp[1]), at((j + 1) / NS, rp[0], rp[1]), s3 && rp[1] === 0 ? 0.05 : 0.035, DK); } }
         const gap = s3 ? 170 : drag ? 16 : 30, loop = 2 * cum + 2 * Math.PI * arm, nc = s3 ? 14 : Math.max(2, Math.round(loop / gap));
         let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (const q of tops) { bx0 = Math.min(bx0, q[0]); bx1 = Math.max(bx1, q[0]); bz0 = Math.min(bz0, q[2]); bz1 = Math.max(bz1, q[2]); }
-        CAR.push({ type: drag ? 2 : s3 ? 1 : 0, spans, len: cum, arm, loop, nc, gap: loop / nc, speed: s3 ? 7 : drag ? 2.6 : 5, bb: [bx0, bz0, bx1, bz1], phase: hsh(CAR.length * 31 + 7) * 30, s3, name: Lf.n }); nch += nc;
+        CAR.push({ type: drag ? 2 : s3 ? 1 : 0, spans, len: cum, arm, loop, nc, gap: loop / nc, speed: s3 ? 7 : drag ? 2.6 : 5, bb: [bx0, bz0, bx1, bz1], phase: hsh(CAR.length * 31 + 7) * 30, s3, name: Lf.n, id:Lf.id }); nch += nc;
       }
       // 吊具模板（原点、朝 +x）：近处用细的，远处用粗的
       const tpl = (fn) => { const v0 = V.length, i0 = I.length, n0 = nv; fn(); const tv = new Float32Array(V.slice(v0)), ti = new Uint32Array(I.slice(i0).map(q => q - n0)); V.length = v0; I.length = i0; nv = n0; return { v: tv, i: ti, n: tv.length / 10 }; };
@@ -18903,8 +18903,27 @@ const shopCanopy = q => {
         pl[0] = S.A[0] + (S.B[0] - S.A[0]) * t - ez * o; pl[1] = S.A[1] + (S.B[1] - S.A[1]) * t - 4 * S.sag * t * (1 - t); pl[2] = S.A[2] + (S.B[2] - S.A[2]) * t + ex * o; pl[3] = (S.B[0] - S.A[0]) / S.sl * sd; pl[4] = (S.B[2] - S.A[2]) / S.sl * sd; };
       // 坐缆车上山（2026-11-19 14:51）：选一把刚出下站的吊具，镜头跟着它走；乘坐期间整条线加速到约 45 秒到顶。入夜停运。
       AVZ.lift = { closed: () => T.car.run < 0.5,
-        start(name) { const C = T.car, L = CAR.find(q => q.name === name); if (!L || C.run < 0.5) return false; const base = L.speed * C.clk + L.phase + (L.boost || 0); let bi = 0, bu = 1e9; for (let i = 0; i < L.nc; i++) { const u = (i * L.gap + base) % L.loop; if (u > 3 && u < bu) { bu = u; bi = i; } } C.ride = { L, i: bi, mul: Math.max(1, Math.min(9, L.len / 45 / L.speed)) }; return true; },
-        pos() { const C = T.car, R = C.ride; if (!R) return null; const L = R.L, u = (R.i * L.gap + L.speed * C.clk + L.phase + (L.boost || 0)) % L.loop; place(L, Math.min(u, L.len - 0.5)); return [pl[0], pl[1], pl[2], pl[3], pl[4], u / L.len, L.type]; },
+        start(name,id,reverse=false) {
+          const C=T.car,L=CAR.find(q=>id?q.id===id:q.name===name);
+          if(!L||C.run<.5)return false;
+          const offset=reverse?L.len+Math.PI*L.arm:0;
+          const base=L.speed*C.clk+L.phase+(L.boost||0);
+          let bi=-1,bu=Infinity;
+          for(let i=0;i<L.nc;i++){
+            const u=(i*L.gap+base)%L.loop,rel=(u-offset+L.loop)%L.loop;
+            if(rel>=0&&rel<L.len&&rel<bu){bu=rel;bi=i;}
+          }
+          if(bi<0)return false;
+          C.ride={L,i:bi,offset,progress:bu,lastU:(bi*L.gap+base)%L.loop,reverse,mul:Math.max(1,Math.min(9,L.len/45/L.speed))};
+          return true;
+        },
+        pos(){
+          const C=T.car,R=C.ride;if(!R)return null;
+          const L=R.L,u=(R.i*L.gap+L.speed*C.clk+L.phase+(L.boost||0))%L.loop;
+          R.progress+=Math.max(0,(u-R.lastU+L.loop)%L.loop);R.lastU=u;
+          place(L,R.offset+Math.min(R.progress,L.len-.5));
+          return [pl[0],pl[1],pl[2],pl[3],pl[4],R.progress/L.len,L.type];
+        },
         stop() { T.car.ride = null; } };
       // 进了站房楼的那一段不画吊具（真实里它们进站、3S 上站在地下）
       for (const L of CAR) { const m = new Uint8Array(Math.ceil(L.loop / 2) + 1); let hid = 0; for (let i = 0; i < m.length; i++) { place(L, Math.min(L.loop - 0.01, i * 2)); if (AVZ.wall(pl[0], pl[2], 1.6, true)) { m[i] = 1; hid++; } } L.mask = m; L.hid = hid * 2;
@@ -26030,8 +26049,8 @@ const AVZMap = (() => {
   const RUN_LEVEL=['Green run','Blue run','Red run','Black run'];
   const routeType = c => !c.fun ? 'timed' : /林间支线$/.test(c.n) ? 'branch' : 'park';
   const PLAY_COL='#efb64c',BRANCH_COL='#b89bff',FREE_COL='#55d9df',LIFT_COL='#809bb2';
-  const routeInk=c=>routeType(c)==='branch'?BRANCH_COL:c.fun?PLAY_COL:DCOL[c.d];
-  const routeDash = (c,k=1) => routeType(c)==='park' ? [10/k,5/k] : routeType(c)==='branch' ? [9/k,4/k,1.5/k,4/k] : [];
+  const routeInk=c=>routeType(c)==='branch'?BRANCH_COL:c.fun?PLAY_COL:(DCOL[c.d]||'#7b8794');
+  const routeDash = (c,k=1) => routeType(c)==='park' ? [10/k,5/k] : routeType(c)==='branch' ? [9/k,4/k,1.5/k,4/k] : (c.d==null||c.k==='connection')?[5/k,4/k]:[];
   const modeText=()=>mode==='race'?(course&&course.fun?(routeType(course)==='branch'?'主线岔路':'公园游乐'):'计时滑行'):nearLift?'缆车上山':'自由滑行';
   const parentName = c => routeType(c)==='branch' ? c.n.replace(' · 林间支线','') : '';
   const parentRoute = c => courses.find(q=>q.n===parentName(c));
@@ -26120,18 +26139,28 @@ const AVZMap = (() => {
   const coarse = () => { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
   let frLiftBtn = null;
   const frTouch = () => coarse() || navigator.maxTouchPoints > 0;
+  // Only the reviewed OSM id with oneway=no gets a reverse boarding option.
+  // Never create a duplicate physical lift or pretend a zip line is a transfer.
+  const frTransferIds=new Set(FR_RESORT.bidirectionalLiftIds||[]);
+  const frLiftOptions=lifts.concat(lifts.filter(l=>frTransferIds.has(l.osmId)).map(l=>Object.assign({},l,{
+    p:l.p.slice().reverse(),r:l.r.slice().reverse(),a0:l.a1,a1:l.a0,frReverse:true
+  })));
+  const frCanBoard=l=>l.a1-l.a0>20||frTransferIds.has(l.osmId);
+  const frNearestLift=(x,z,max=34)=>{
+    let best=null,dist=max*max;
+    for(const l of frLiftOptions){
+      if(!frCanBoard(l))continue;
+      const b=l.p[0],d=(b[0]-x)**2+(b[1]-z)**2;
+      if(d<dist){best=l;dist=d;}
+    }
+    return best;
+  };
   // Re-evaluate the live position, not a stale nearLift from the last HUD tick.
   const frLiftChoice = () => {
     if (!frTouch() || Game.mode !== 'run' || !Game.s || open || photo || AVZ.fin || QS.has('nomap')) return null;
     if (riding) return {kind:'summit',lift:riding.l};
     if (mode !== 'free') return null;
-    const p=Game.s.p;
-    let best=null, dist=34*34;
-    for (const l of lifts) {
-      if (l.a1-l.a0<=20) continue;
-      const b=l.p[0], d=(b[0]-p[0])**2+(b[1]-p[2])**2;
-      if(d<dist){best=l;dist=d;}
-    }
+    const p=Game.s.p, best=frNearestLift(p[0],p[2]);
     return best ? {kind:'board',lift:best} : null;
   };
   const frLiftLabels={
@@ -26144,10 +26173,10 @@ const AVZMap = (() => {
     if(!frLiftBtn)return;
     const q=frLiftChoice();
     frLiftBtn.hidden=!q;frLiftBtn.disabled=!q;
-    if(!q){delete frLiftBtn.dataset.action;delete frLiftBtn.dataset.lift;return;}
+    if(!q){delete frLiftBtn.dataset.action;delete frLiftBtn.dataset.lift;delete frLiftBtn.dataset.liftId;delete frLiftBtn.dataset.direction;return;}
     const label=(frLiftLabels[I18N.lang]||frLiftLabels.en)[q.kind==='summit'?1:0];
     if(frLiftBtn.textContent!==label)frLiftBtn.textContent=label;
-    frLiftBtn.dataset.action=q.kind;frLiftBtn.dataset.lift=q.lift.n;
+    frLiftBtn.dataset.action=q.kind;frLiftBtn.dataset.lift=q.lift.n;frLiftBtn.dataset.liftId=q.lift.id;frLiftBtn.dataset.direction=q.lift.frReverse?'reverse':'forward';
     frLiftBtn.setAttribute('aria-label',label+' · '+q.lift.n);
   };
   const frUseLift = () => {
@@ -26310,6 +26339,7 @@ let mapFrame=0,mapTween=null;
 const reliefLegend=()=>{
   const c=items[sel]&&items[sel].c,type=c?routeType(c):sel>=0?'free':'';
   const entries=[...['Green','Blue','Red','Black'].map((label,i)=>({label,color:DCOL[i],shape:'dot',kind:'difficulty-'+i,on:!!(c&&!c.fun&&c.d===i)})),
+    ...(FR_RESORT.fullDomain?[{label:'Unrated / connection',color:'#7b8794',shape:'dashed',kind:'unrated',on:false}]:[]),
     {label:'Free start',color:FREE_COL,shape:'diamond',kind:'free',on:type==='free'},
     {label:'Terrain park',color:PLAY_COL,shape:'dashed',kind:'park',on:type==='park'},
     {label:'Forest fork',color:BRANCH_COL,shape:'dotdash',kind:'branch',on:!!(c&&forksOf(c).length)},
@@ -26332,7 +26362,7 @@ const mapRegion=()=>{
 };
 const createRelief=()=>{
   // Fit every selectable line and free start, not a large decorative terrain rectangle.
-  const points=courses.flatMap(c=>c.r).concat(starts.map(startReal));
+  const points=courses.flatMap(c=>c.r).concat(starts.map(startReal),FR_RESORT.fullDomain?pistes.flatMap(p=>p.r):[],FR_RESORT.fullDomain?lifts.flatMap(l=>l.r):[]);
   const bb=bbox(points),pad=100;bb[0]-=pad;bb[1]-=pad;bb[2]+=pad;bb[3]+=pad;
   const k=Math.min((MAP_W-56)/(bb[2]-bb[0]),(MAP_H-84)/(bb[3]-bb[1]));
   const ox=MAP_W/2-k*(bb[0]+bb[2])/2,oy=MAP_H/2-k*(bb[1]+bb[3])/2;
@@ -26380,6 +26410,7 @@ const drawMap=()=>{
     x.save();x.globalAlpha=alpha;path();if(halo){x.strokeStyle='#fff';x.lineWidth=(width+2)*ui;x.setLineDash([]);x.stroke();}
     path();x.strokeStyle=col;x.lineWidth=width*ui;x.setLineDash((dash||[]).map(v=>v*ui));x.stroke();x.restore();return P;
   };
+  if(FR_RESORT.fullDomain)for(const p of pistes)stroke(p.r,routeInk(p),sel<0?1.35:.9,routeDash(p),sel<0?.85:.30);
   for(const l of lifts)stroke(l.r,LIFT_COL,.8,[2,4],sel<0?.65:.22);
   for(const q of courses){
     if(q===c||routeType(q)==='branch')continue;
@@ -27003,7 +27034,7 @@ const drawMap=()=>{
   const rideCam = (pos, f, p) => { const q = riding && AVZ.lift.pos(); if (!q) return false; const ty = q[6], g = Course.height(q[0], q[2], 0.5); let y = ty === 0 ? q[1] - 1.95 : ty === 1 ? q[1] - 5.9 : Math.max(g + 1.6, q[1] - 2.0), o = ty === 1 ? 3.4 : ty === 0 ? 0.75 : 0.15; if (y < g + 1.5) y = g + 1.5;
     pos[0] = q[0] + q[3] * o; pos[1] = y; pos[2] = q[2] + q[4] * o; const a = riding.look || 0, c = Math.cos(a), sn = Math.sin(a), fx = q[3] * c - q[4] * sn, fz = q[3] * sn + q[4] * c, l = Math.hypot(fx, 0.07, fz); f[0] = fx / l; f[1] = -0.07 / l; f[2] = fz / l; return true; };
   const rideEnd = (skip) => { const R = riding; if (!R) return; riding = null; AVZ.lift.stop(); AVZ.hold = false; if (AVZ.photoCam === rideCam) AVZ.photoCam = null; nearLift = R.l; ride(true); };
-  const ride = (direct) => { const l = nearLift; if (!l) return; if (direct !== true && !photo && AVZ.lift && AVZ.lift.start(l.n)) { riding = { l, look: 0 }; hideCard(); AVZ.hold = true; AVZ.photoCam = rideCam; AVZ.photoFov = null; say('乘坐 ' + nameOf(l.n) + (frTouch()?' · 点缆车按钮直接到山顶':' · 左右键转头 · 再按 E 直接到山顶'), 7); return; } const shut = direct !== true && AVZ.lift && AVZ.lift.closed(); const t = l.p[l.p.length - 1]; hideCard(); lastC = null; spawn = spawnOn(t[0], t[1]); mode = 'free'; course = null; try { Game.reset(); Game.resetAt.apply(Game, spawn); Game.start(); kick(); fresh(); } catch (e) { M._err = String(e); } say((shut ? '夜间缆车停运 · 直接送你上山 · ' : '') + nameOf(l.n) + ' · 海拔 ' + l.a1 + ' 米', 5); };
+  const ride = (direct) => { const l = nearLift; if (!l) return; if (direct !== true && !photo && AVZ.lift && AVZ.lift.start(l.n,l.id,!!l.frReverse)) { riding = { l, look: 0 }; hideCard(); AVZ.hold = true; AVZ.photoCam = rideCam; AVZ.photoFov = null; say('乘坐 ' + nameOf(l.n) + (frTouch()?' · 点缆车按钮直接到山顶':' · 左右键转头 · 再按 E 直接到山顶'), 7); return; } const shut = direct !== true && AVZ.lift && AVZ.lift.closed(); const t = l.p[l.p.length - 1]; hideCard(); lastC = null; spawn = spawnOn(t[0], t[1]); mode = 'free'; course = null; try { Game.reset(); Game.resetAt.apply(Game, spawn); Game.start(); kick(); fresh(); } catch (e) { M._err = String(e); } say((shut ? '夜间缆车停运 · 直接送你上山 · ' : '') + nameOf(l.n) + ' · 海拔 ' + l.a1 + ' 米', 5); };
   const pbAll = () => { try { return JSON.parse(localStorage.getItem(FR_RESORT.pbKey) || '{}') || {}; } catch (e) { return {}; } };
   AVZ.personalBests = pbAll;
   // the finish card sits dead centre; everything but the route card steps aside while it is up
@@ -27067,7 +27098,7 @@ const drawMap=()=>{
   }, true);
   // ---- 每帧 ----
   const cap = (a, b) => { const nm = mode === 'race' ? 'race' : nearLift ? 'lift' : 'free'; navCard.dataset.mode = nm; navMode.textContent=modeText(); if (capA._h !== a) { capA.innerHTML = a; capA._h = a; } if (capB._h !== b) { capB.innerHTML = b; capB._h = b; } };
-  const dot = (d) => '<span class="avz-run-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + DCOL[d] + ';box-shadow:0 0 0 1.5px rgba(255,255,255,.85);margin-right:9px;vertical-align:1px"></span>';
+  const dot = (d) => '<span class="avz-run-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + (DCOL[d]||'#7b8794') + ';box-shadow:0 0 0 1.5px rgba(255,255,255,.85);margin-right:9px;vertical-align:1px"></span>';
   let snowSeen = '', funHud = null, funSeen = '';
   const tick = () => { frUpdateLift(); if (riding) { const q = AVZ.lift.pos(), u = AVZ.uRaw || 0; if (!q || q[5] > 0.985) { rideEnd(); } else { const P = Game.s && Game.s.p; if (P) { P[0] = q[0]; P[2] = q[2]; P[1] = Course.height(q[0], q[2], 0.5); } riding.look += ((Math.abs(u) > 0.3 ? Math.sign(u) * 1.1 : 0) - riding.look) * 0.06; requestAnimationFrame(tick); return; } } if (AVZ.snowCur && AVZ.snowCur.id !== snowSeen) { const first = !snowSeen; snowSeen = AVZ.snowCur.id; if (!first && !photo) say('雪况 · ' + AVZ.snowCur.name, 3); }
     requestAnimationFrame(tick);
@@ -27124,12 +27155,12 @@ const drawMap=()=>{
       if (si >= 0 && !(pistes[si].fun && AVZ.fun && !AVZ.fun.here(px,pz))) bi = si;
       if (AVZ.fun) { const fq=AVZ.fun.here(px,pz); if (fq && fq.zone.grade && fq.s>3 && fq.s<fq.zone.len-3) { const fi=pistes.findIndex(p=>p.fun && p.n===fq.zone.n); if(fi>=0)bi=fi; } else if (fq && !fq.zone.grade) { const n0=fq.zone.n.replace(/ · 地形段$/,''); const fi=pistes.findIndex(p=>!p.fun && p.n===n0); if(fi>=0)bi=fi; } }
       curK = bi;      // 还在当前这条雪道 40 米内就不换（旁边有更近的也不换）
-      nearLift = null; for (const l of lifts) { const b = l.p[0]; if ((b[0] - px) ** 2 + (b[1] - pz) ** 2 < 34 * 34 && l.a1 - l.a0 > 20) { nearLift = l; break; } }
+      nearLift = frNearestLift(px,pz);
       let far = 1e18; if (bi < 0) { for (let i = 0; i < PN.length; i += 3) { const d = (PN[i] - px) ** 2 + (PN[i + 1] - pz) ** 2; if (d < far) far = d; } }
-      if (bi < 0 && far > 260 * 260 && !nearLift) { AVZ.toReal(px, pz, _rr); if (Math.abs(_rr[0]) > 9000 || Math.abs(_rr[1]) > 9000) { if (!outT) outT = now; } else outT = 0;   /* 道外是真实地形，可以自由探索；只有滑出实测地形数据才送回 */ let ld = 1e18; outL = null; for (const l of lifts) { if (l.a1 - l.a0 <= 20) continue; const b = l.p[0], d = (b[0] - px) ** 2 + (b[1] - pz) ** 2; if (d < ld) { ld = d; outL = l; } } } else { outT = 0; outL = null; }
+      if (bi < 0 && far > 260 * 260 && !nearLift) { AVZ.toReal(px, pz, _rr); if (Math.abs(_rr[0]) > 9000 || Math.abs(_rr[1]) > 9000) { if (!outT) outT = now; } else outT = 0;   /* 道外是真实地形，可以自由探索；只有滑出实测地形数据才送回 */ outL = frNearestLift(px,pz,Infinity); } else { outT = 0; outL = null; }
       if (outT && outL) { const left = Math.max(0, 12 - (now - outT) / 1000); if (left <= 0) { nearLift = outL; ride(); return; } cap('<span style="color:var(--sun)">已滑出地图范围 · <b style="font-weight:600">E</b> 回到 ' + nameOf(outL.n) + ' 缆车</span>', Math.ceil(left) + ' 秒后自动送回'); if (fr % 2 === 0) drawMini(px, pz, hx, hz, S.speed, now); fr++; return; }
       const alt = Math.round(altG(px, pz)), nm = bi >= 0 ? pistes[bi].n : '';
-      if (nm && nm !== hereName) { hereName = nm; hereD = pistes[bi].d; flashT = now; showCard(nameOf(nm),(pistes[bi].fun?(routeType(pistes[bi])==='branch'?'主线岔路':'公园游乐'):DNAME[hereD])+' · 海拔 '+alt+' M'); } else if (!nm && hereName) { if (!lostAt) lostAt = now; else if (now - lostAt > 1000) { hereName = ''; lostAt = 0; } } if (nm) lostAt = 0;
+      if (nm && nm !== hereName) { hereName = nm; hereD = pistes[bi].d; flashT = now; showCard(nameOf(nm),(pistes[bi].fun?(routeType(pistes[bi])==='branch'?'主线岔路':'公园游乐'):(DNAME[hereD]||'未分级雪道'))+' · 海拔 '+alt+' M'); } else if (!nm && hereName) { if (!lostAt) lostAt = now; else if (now - lostAt > 1000) { hereName = ''; lostAt = 0; } } if (nm) lostAt = 0;
       if (nearLift) cap((frTouch()?'':'<b style="font-weight:600;color:var(--sun);margin-right:8px">E</b>')+'坐 ' + nameOf(nearLift.n) + ' 缆车上山', '+' + (nearLift.a1 - nearLift.a0) + ' m　到海拔 ' + nearLift.a1 + ' m');
       else if (outL) cap('道外 · 自由探索', 'E 回 ' + nameOf(outL.n) + ' 缆车　海拔 ' + alt + ' m'); else cap(hereName ? ((bi>=0&&pistes[bi].fun)?'<span style="color:'+PLAY_COL+'">'+(routeType(pistes[bi])==='branch'?'↳':'P')+'</span>　':dot(hereD))+nameOf(hereName) : '雪道外', '海拔 ' + alt + ' m');
     }

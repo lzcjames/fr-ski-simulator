@@ -5,65 +5,65 @@
       "slug": "alpe-d-huez",
       "play": "games/alpe-d-huez/online.html",
       "offline": "games/alpe-d-huez/index.html",
-      "offlineBytes": 7442252,
-      "onlineBytes": 3330742,
-      "onlineSha256": "d8e72ba257c9e540335c2123305076c44fe9ad096e6c979a0349b90bf8c72d7e",
+      "offlineBytes": 7445524,
+      "onlineBytes": 3330787,
+      "onlineSha256": "45c9ecaf4e73787ae1e302819b8352440c87ff70651229387239412f578a72ec",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
-        "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
+        "assets/bootstrap-6369eabe35047bf7abb67b266e13c3dc06633ebf334b0d9cebb34306f67127f2.js",
+        "assets/engine-e252a45f3eb18cc86c1bec45b361a0d14661a3b4c1b0aa23fc3e17c53dceaeaf.js"
       ]
     },
     {
       "slug": "galibier-thabor",
       "play": "games/galibier-thabor/online.html",
       "offline": "games/galibier-thabor/index.html",
-      "offlineBytes": 7807524,
-      "onlineBytes": 3696014,
-      "onlineSha256": "7cdf5c084af96558d1e6aa984efe7f9a9093ea1d9087d614f6594af3fb37cc12",
+      "offlineBytes": 9045812,
+      "onlineBytes": 4931075,
+      "onlineSha256": "2a1b3f83c81e4df4ab0dc107076cba6b17b9ca25da2b4f228d66227c45ac77a0",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
-        "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
+        "assets/bootstrap-6369eabe35047bf7abb67b266e13c3dc06633ebf334b0d9cebb34306f67127f2.js",
+        "assets/engine-e252a45f3eb18cc86c1bec45b361a0d14661a3b4c1b0aa23fc3e17c53dceaeaf.js"
       ]
     },
     {
       "slug": "les-deux-alpes",
       "play": "games/les-deux-alpes/online.html",
       "offline": "games/les-deux-alpes/index.html",
-      "offlineBytes": 7361407,
-      "onlineBytes": 3249897,
-      "onlineSha256": "4296308490aa0faab37cf0e4aa80fe73a707feca0a8c48a61442922e840fd96c",
+      "offlineBytes": 7364679,
+      "onlineBytes": 3249942,
+      "onlineSha256": "061e5e62e51f263c125a3a78eae210f4bfb6ce77401fbdc758ba37bb369990e9",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
-        "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
+        "assets/bootstrap-6369eabe35047bf7abb67b266e13c3dc06633ebf334b0d9cebb34306f67127f2.js",
+        "assets/engine-e252a45f3eb18cc86c1bec45b361a0d14661a3b4c1b0aa23fc3e17c53dceaeaf.js"
       ]
     },
     {
       "slug": "val-thorens",
       "play": "games/val-thorens/online.html",
       "offline": "games/val-thorens/index.html",
-      "offlineBytes": 7269369,
-      "onlineBytes": 3157859,
-      "onlineSha256": "0cdc215be677e18a9590e746619c7ffed5c0a4e6c45dcc4694bfeb8e1d018185",
+      "offlineBytes": 7272641,
+      "onlineBytes": 3157904,
+      "onlineSha256": "5b31505a5856c15918564df5b2697ed81096787d1b782783fefaae72dff4c485",
       "assets": [
         "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
-        "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-        "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js"
+        "assets/bootstrap-6369eabe35047bf7abb67b266e13c3dc06633ebf334b0d9cebb34306f67127f2.js",
+        "assets/engine-e252a45f3eb18cc86c1bec45b361a0d14661a3b4c1b0aa23fc3e17c53dceaeaf.js"
       ]
     }
   ],
   "assets": [
     {
-      "path": "assets/bootstrap-89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14.js",
-      "sha256": "89d277315226a196bbb608e981717f1c7e97480c9f840c38a4690f43eb036b14",
-      "bytes": 1496
+      "path": "assets/bootstrap-6369eabe35047bf7abb67b266e13c3dc06633ebf334b0d9cebb34306f67127f2.js",
+      "sha256": "6369eabe35047bf7abb67b266e13c3dc06633ebf334b0d9cebb34306f67127f2",
+      "bytes": 3434
     },
     {
-      "path": "assets/engine-20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4.js",
-      "sha256": "20325e220a355eec194ab3895c1d8de4a5fe9c2505fff446d4121232d60944c4",
-      "bytes": 3222355
+      "path": "assets/engine-e252a45f3eb18cc86c1bec45b361a0d14661a3b4c1b0aa23fc3e17c53dceaeaf.js",
+      "sha256": "e252a45f3eb18cc86c1bec45b361a0d14661a3b4c1b0aa23fc3e17c53dceaeaf",
+      "bytes": 3223644
     },
     {
       "path": "assets/style-f5242c2ae48359153f8aaf80d21ec0bb47242df40cc198988f0fe1e252f2f5b5.css",
