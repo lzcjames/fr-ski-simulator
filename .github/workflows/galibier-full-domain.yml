@@ -8,6 +8,8 @@ on:
       - 'resorts/galibier-thabor/piste-reference.json'
       - 'scripts/audit_full_domain.py'
       - 'scripts/domain_codec.py'
+      - 'scripts/domain_map.py'
+      - 'scripts/engine_v2.py'
       - '.github/workflows/galibier-full-domain.yml'
 permissions:
   contents: read
@@ -31,6 +33,7 @@ jobs:
           git clone https://github.com/awoele/ski-resort-to-game.git .work/skill
           git -C .work/skill checkout --detach 4f64120bb085d1dc8f8978b9cb65cf7e9e92fcd1
           python -m pip install rasterio Pillow
+          python -m py_compile scripts/domain_codec.py scripts/domain_map.py scripts/engine_v2.py scripts/grid_codec.py
           python tests/test_generator.py -v
           python tests/test_layered_terrain.py -v
           python tests/test_ign_terrain.py -v
