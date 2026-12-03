@@ -15,6 +15,7 @@ from engine_v1 import compile_engine as compile_v1, pack_engine as pack_v1, vali
 from resort_config import load_config
 from grid_codec import decode_data
 from domain_codec import JS as DOMAIN_JS, encode_domain
+from domain_map import patch_domain_map
 from fpv_v2_fix import patch_fpv
 from mobile_lift_fix import patch_mobile_lift
 from tablet_performance import patch_tablet_performance
@@ -57,7 +58,7 @@ def compile_engine(raw):
   window.__frGpuPreflight = {available:frTextureLimit,required:18,accepted:frTextureLimit>=18};
   if (frTextureLimit < 18) { console.warn('WebGPU adapter has insufficient sampled textures; using WebGL2'); return null; }
   const device = await adapter.requestDevice({ requiredLimits: { maxSampledTexturesPerShaderStage: 18 } });""")
-    src=patch_tablet_performance(patch_mobile_lift(patch_fpv(src)))
+    src=patch_domain_map(patch_tablet_performance(patch_mobile_lift(patch_fpv(src))))
     compiled=compile_v1(src)
     anchor='AVZ_DATA.grids=AVZ_DATA.grids.map(frRestoreHeights);'
     if compiled.count(anchor)!=1:raise ValueError('domain codec anchor mismatch')
@@ -75,6 +76,7 @@ def pack_engine(compiled,data,cfg):
     m=re.search(pattern,src,re.M)
     meta=json.loads(m[1])
     meta.update(engineVersion=VERSION,engineRevision=REVISION,upstreamSha256=UPSTREAM_SHA,
+                fullDomain=cfg.get('terrain',{}).get('retainUnclassified') is True,
                 pbKey=cfg["slug"]+"-v2-preview-pb",onboardKey=cfg["slug"]+"-v2-preview-onboard")
     return src[:m.start()]+"const FR_RESORT = "+js(meta)+";"+src[m.end():]
 

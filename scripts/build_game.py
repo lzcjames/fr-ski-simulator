@@ -25,7 +25,7 @@ def prepare_data(raw,cfg):
     data["courses"]=courses
     for c in courses:
         c["sub"]="Experimental route — DEM grade review pending" if c.get("needsGradeReview") else "Experimental timed run — not gameplay validated"
-    data["pistes"]=[p for p in data["pistes"] if p["d"] in (0,1,2,3) and len(p["p"])>=2]
+    data["pistes"]=[p for p in data["pistes"] if (p["d"] in (0,1,2,3) or (cfg.get("terrain",{}).get("retainUnclassified") is True and p["d"] is None)) and len(p["p"])>=2]
     for p in data["pistes"]: p["n"]=p["n"] or ""
     data["lifts"]=[l for l in data["lifts"] if len(l["p"])>=2 and l["n"] and not l.get("clipped")]
     data["integration"]["status"]="config-driven engineering preview; gameplay not certified"

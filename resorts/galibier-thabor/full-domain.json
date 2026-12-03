@@ -20,7 +20,8 @@
     "padding": 150
   },
   "terrain": {
-    "nearStep": 10
+    "nearStep": 10,
+    "retainUnclassified": true
   },
   "skillCommit": "4f64120bb085d1dc8f8978b9cb65cf7e9e92fcd1",
   "build": {
