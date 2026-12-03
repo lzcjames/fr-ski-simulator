@@ -72,7 +72,10 @@ def pack_engine(compiled,data,cfg):
     if "window.__frGpuPreflight" not in compiled:raise ValueError("not a v2 candidate template")
     src=pack_v1(compiled,data,cfg,compact_heights=True)
     if cfg.get('terrain',{}).get('nearStep',5)!=5:
-        m=re.search(r'^const AVZ_DATA = (.*);
+        m=re.search(r'^const AVZ_DATA = (.*);$',src,re.M)
+        packed=encode_domain(data,json.loads(m[1]))
+        src=src[:m.start()]+'const AVZ_DATA = '+js(packed)+';'+src[m.end():]
+    pattern=r"^const FR_RESORT = (.*);$"
     m=re.search(pattern,src,re.M)
     meta=json.loads(m[1])
     meta.update(engineVersion=VERSION,engineRevision=REVISION,upstreamSha256=UPSTREAM_SHA,
