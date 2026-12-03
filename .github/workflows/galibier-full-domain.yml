@@ -9,6 +9,8 @@ on:
       - 'scripts/audit_full_domain.py'
       - 'scripts/domain_codec.py'
       - 'scripts/domain_map.py'
+      - 'scripts/domain_transfer.py'
+      - 'scripts/domain_transfer_probe.js'
       - 'scripts/engine_v2.py'
       - '.github/workflows/galibier-full-domain.yml'
 permissions:
@@ -17,7 +19,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       CONFIG: resorts/galibier-thabor/full-domain.json
     steps:
@@ -33,7 +35,7 @@ jobs:
           git clone https://github.com/awoele/ski-resort-to-game.git .work/skill
           git -C .work/skill checkout --detach 4f64120bb085d1dc8f8978b9cb65cf7e9e92fcd1
           python -m pip install rasterio Pillow
-          python -m py_compile scripts/domain_codec.py scripts/domain_map.py scripts/engine_v2.py scripts/grid_codec.py
+          python -m py_compile scripts/domain_codec.py scripts/domain_map.py scripts/domain_transfer.py scripts/engine_v2.py scripts/grid_codec.py
           python tests/test_generator.py -v
           python tests/test_layered_terrain.py -v
           python tests/test_ign_terrain.py -v
@@ -47,6 +49,15 @@ jobs:
           github-token: ${{ github.token }}
       - name: Reconcile verified full-domain geographic evidence
         run: |
+          python - <<'PY'
+          import json
+          o=json.load(open('.work/input/osm.json'))
+          c=json.load(open('resorts/galibier-thabor/full-domain.json'))
+          for wid in c['terrain']['bidirectionalLiftIds']:
+              e=next(e for e in o['elements'] if e['type']=='way' and e['id']==wid)
+              assert e['tags']['aerialway']=='chair_lift' and e['tags']['oneway']=='no'
+              print('Verified bidirectional lift:',wid,e['tags']['name'])
+          PY
           python scripts/domain_codec.py .work/terrain/layered-data.json
           python scripts/audit_full_domain.py --config "$CONFIG" --data .work/terrain/layered-data.json --checklist resorts/galibier-thabor/piste-reference.json --out .work/terrain/coverage-audit.json
       - name: Preserve geographic evidence
@@ -69,7 +80,7 @@ jobs:
           path: .work/upstream
           run-id: '46990709682'
           github-token: ${{ github.token }}
-      - name: Compile lossless full-domain v2.1.1 engine
+      - name: Compile lossless full-domain v2.1.2 engine
         run: |
           python scripts/engine_v2.py --template .work/upstream/avoriaz-current.review.html --config "$CONFIG" --data .work/terrain/layered-data.json --out .work/v2/galibier-thabor.html --engine-out .work/shared-v2.html
           sha256sum .work/shared-v2.html
@@ -97,6 +108,24 @@ jobs:
         id: lift
         continue-on-error: true
         run: node .work/skill/scripts/qa_html.mjs --html .work/v2/galibier-thabor.html --out .work/lift --width 390 --height 844 --mobile --backend webgl2 --timeout 180 --probe scripts/mobile_lift_probe.js
+      - name: Arméra bidirectional real touch transfer
+        id: transfer
+        continue-on-error: true
+        run: node .work/skill/scripts/qa_html.mjs --html .work/v2/galibier-thabor.html --out .work/transfer --width 844 --height 390 --mobile --backend webgl2 --timeout 180 --probe scripts/domain_transfer_probe.js
+      - name: Full-domain iPad high-DPR controls
+        id: tablet
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('.work/skill/scripts/qa_html.mjs')
+          s=p.read_text()
+          old="await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });"
+          assert s.count(old)==1
+          s=s.replace(old,"await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', platform: 'MacIntel' });\n  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile });")
+          p.with_name('qa_tablet.mjs').write_text(s)
+          PY
+          node .work/skill/scripts/qa_tablet.mjs --html .work/v2/galibier-thabor.html --out .work/tablet --width 1180 --height 820 --mobile --backend webgl2 --timeout 180 --probe scripts/tablet_performance_probe.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -108,6 +137,8 @@ jobs:
             .work/portrait/
             .work/landscape/
             .work/lift/
+            .work/transfer/
+            .work/tablet/
             .work/terrain/coverage-audit.json
           if-no-files-found: warn
           retention-days: 30
@@ -118,3 +149,5 @@ jobs:
           test "${{ steps.portrait.outcome }}" = success
           test "${{ steps.landscape.outcome }}" = success
           test "${{ steps.lift.outcome }}" = success
+          test "${{ steps.transfer.outcome }}" = success
+          test "${{ steps.tablet.outcome }}" = success

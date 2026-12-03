@@ -21,7 +21,10 @@
   },
   "terrain": {
     "nearStep": 10,
-    "retainUnclassified": true
+    "retainUnclassified": true,
+    "bidirectionalLiftIds": [
+      48520886
+    ]
   },
   "skillCommit": "4f64120bb085d1dc8f8978b9cb65cf7e9e92fcd1",
   "build": {
