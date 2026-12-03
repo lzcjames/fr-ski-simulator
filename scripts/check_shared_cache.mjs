@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 const root=path.resolve(process.argv[2]),out=path.resolve(process.argv[3]);
 await fs.mkdir(out,{recursive:true});
 const manifest=JSON.parse(await fs.readFile(path.join(root,'online-catalog.json'),'utf8'));
+const catalog=JSON.parse(await fs.readFile(path.join(root,'catalog.json'),'utf8'));
 const requests=[];
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png'};
 const allowed=new Set(manifest.assets.map(a=>'/'+a.path));
@@ -51,7 +52,8 @@ try{
     await page.waitForFunction(()=>window.__ski?.app()?.ready,{timeout:180000},{timeout:180000});
     const game=await page.evaluate(()=>({name:FR_RESORT.name,slug:FR_RESORT.slug,backend:window.__ski.app().gfx.caps.backend,grids:AVZ_DATA.grids.map(g=>g.step),routes:AVZ_DATA.courses.length}));
     assert.equal(game.slug,row.slug);assert.equal(game.backend,'webgl2');
-    assert.deepEqual(game.grids,[5,20,60]);assert.ok(game.routes>0);
+    const expected=catalog.resorts.find(r=>r.slug===row.slug);
+    assert.ok(expected);assert.deepEqual(game.grids,expected.grid);assert.equal(game.routes,expected.routes);assert.ok(game.routes>0);
     const readyMs=Date.now()-t0;
     await page.evaluate(async()=>{await window.__ski.ui().go()});
     await page.waitForFunction(()=>window.__ski.ui().state==='run'&&window.__ski.map.seen,null,{timeout:60000});
