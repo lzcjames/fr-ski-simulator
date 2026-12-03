@@ -1,0 +1,29 @@
+name: Galibier supplementary DDT piste GIS audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'scripts/audit_ddt_pistes.py'
+      - '.github/workflows/galibier-ddt-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pyogrio geopandas pyproj shapely
+      - name: Download and inspect licensed GIS source
+        run: python scripts/audit_ddt_pistes.py --config resorts/galibier-thabor/full-domain.json --reference resorts/galibier-thabor/piste-reference.json --out .work/ddt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: galibier-ddt-source-audit
+          path: .work/ddt/
+          if-no-files-found: warn
+          retention-days: 30
