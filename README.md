@@ -4,7 +4,7 @@
 
 目前以 [Avoriaz 游戏](https://avoriaz.manus.space/) 为模板，利用其作者的 Skill 制作多个法国雪场的滑雪游戏。
 
-**在线游玩：[fr-ski-simulator.vercel.app](https://fr-ski-simulator.vercel.app)** — Engine v2.1，四个雪场、31 条候选计时路线，支持手机缆车及 iPad 自适应画质。
+**在线游玩：[fr-ski-simulator.vercel.app](https://fr-ski-simulator.vercel.app)** — Engine v2.1.2，四个雪场、106 条候选计时路线，支持手机缆车及 iPad 自适应画质。
 
 ## 一、制作游戏需要什么？
 
@@ -133,6 +133,8 @@ Galibier-Thabor 首版只覆盖 Valloire 一侧候选区域，不是整个 Vallo
 目前线上仍是工程预览版。手机缆车触屏按钮 v2.0.2 已通过四雪场八项横竖屏实际乘坐模拟测试并发布：[缆车修复说明](docs/mobile-lift.md) · [测试](https://github.com/lzcjames/fr-ski-simulator/actions/runs/45990548083)。真实设备性能、完整雪道通关和实际 WebGPU 后端仍待验证。
 
 Engine v2.1 已通过四雪场 iPad 高 DPR 模拟测试及原有浏览器回归，提供自动画质、30/60 FPS 目标、实际 FPS 显示和修正后的动态分辨率。[性能优化说明](docs/tablet-performance.md) · [浏览器回归](https://github.com/lzcjames/fr-ski-simulator/actions/runs/46990709682) · [确定性测试](https://github.com/lzcjames/fr-ski-simulator/actions/runs/46991027551)。已部署 Vercel；真实 iPad 性能和长时间运行仍待验证。
+
+Engine v2.1.2 已上线 Galibier-Thabor 联合雪域候选版：83 条候选计时路线、277 个已获取 OSM 雪道分段（含 8 个连接道分段）、37 条缆车线路记录，IGN 10/20/60 m 网格；Arméra 双向乘坐、全域 iPad 模拟及四雪场共享缓存验收通过。仍有五个官方雪道名称未明确对应几何，不能宣称官方雪道全部核验完成；真实 iPad 性能及全程滑行待验证。[全域说明](docs/galibier-full-domain.md) · [专项测试](https://github.com/lzcjames/fr-ski-simulator/actions/runs/47057660636) · [正式大厅验收](https://github.com/lzcjames/fr-ski-simulator/actions/runs/47061967357)。
 
 ## 项目文件与技术资料
 
