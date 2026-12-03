@@ -31,7 +31,7 @@ def verify_game(path, cfg):
     if meta["slug"]!=cfg["slug"] or meta["name"]!=cfg["resort"] or data["resort"]!=cfg["resort"]:
         raise ValueError("game/profile mismatch")
     grids=data["grids"]
-    if [g["step"] for g in grids]!=[5,20,60]:
+    if [g["step"] for g in grids]!=[cfg.get("terrain",{}).get("nearStep",5),20,60]:
         raise ValueError("expected validated IGN layered game")
     if not data.get("sources",{}).get("terrainLayers"):
         raise ValueError("missing terrain provenance")
@@ -39,14 +39,14 @@ def verify_game(path, cfg):
         raise ValueError("standalone game exceeds size gate")
     return len(data["courses"])
 
-def collect(inputs, profiles, out):
+def collect(inputs, profiles, out, full_domain=False):
     rows=[]
     for folder in sorted(inputs.iterdir()):
         if not folder.is_dir():continue
         slug=folder.name
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*",slug):
             raise ValueError("invalid resort slug")
-        cfg=json.loads((profiles/slug/"config.json").read_text(encoding="utf-8"))
+        cfg=json.loads((profiles/slug/("full-domain.json" if full_domain and slug=="galibier-thabor" else "config.json")).read_text(encoding="utf-8"))
         if cfg["slug"]!=slug:raise ValueError("profile path mismatch")
         portrait=folder/"portrait";landscape=folder/"landscape";startup=folder/"startup"
         passed(portrait);passed(landscape)
@@ -56,10 +56,16 @@ def collect(inputs, profiles, out):
         routes=verify_game(game,cfg)
         dest=out/"games"/slug;dest.mkdir(parents=True)
         shutil.copyfile(game,dest/"index.html")
-        row={"slug":slug,"name":cfg["resort"],"sector":cfg["sector"],"routes":routes,"grid":[5,20,60],
+        row={"slug":slug,"name":cfg["resort"],"sector":cfg["sector"],"routes":routes,"grid":[cfg.get("terrain",{}).get("nearStep",5),20,60],
              "bytes":game.stat().st_size,"sha256":sha(game),"play":f"games/{slug}/index.html",
              "qa":{"mobilePortrait":True,"mobileLandscape":True,"backend":"webgl2"},
              "status":"engineering-preview"}
+        if full_domain and slug=="galibier-thabor":
+            row["sector"]+=" · 全雪域候选版（官方雪道逐条核验尚未完成）"
+            row["coverageCertified"]=False
+            row["pisteSegments"]=277
+            row["connectionSegments"]=8
+            row["qa"]["bidirectionalArmera"]=True
         if startup.exists():
             original=unique(startup/"qa"/"original","report.json")
             light=unique(startup/"qa"/"light","report.json")
@@ -91,7 +97,7 @@ def render(template, rows):
         name=esc(r["name"]);p=esc(r["play"])
         img=f'<img src="{esc(r["image"])}" alt="{name} 游戏实测截图" loading="lazy">' if "image" in r else '<div class="mountain" aria-hidden="true"></div>'
         light=f'<a class="secondary" href="{esc(r["light"])}">轻量模式 · 桌面实验</a>' if "light" in r else ""
-        cards.append(f'<article class="resort">{img}<div class="info"><p class="eyebrow">IGN RGE ALTI · 5 / 20 / 60 m</p><h2>{name}</h2><p class="sector">{esc(r["sector"])}</p><p class="stats">{r["routes"]} 条候选路线 · {r["bytes"]/1_000_000:.2f} MB</p><p class="qa">WebGL2 · 手机横屏及竖屏模拟通过</p><div class="actions"><a class="primary" href="{p}">开始滑雪</a><a class="secondary" href="{p}" download="{esc(r["slug"])}.html">下载离线 HTML</a>{light}</div></div></article>')
+        cards.append(f'<article class="resort">{img}<div class="info"><p class="eyebrow">IGN RGE ALTI · {esc(" / ".join(map(str,r["grid"])))} m</p><h2>{name}</h2><p class="sector">{esc(r["sector"])}</p><p class="stats">{r["routes"]} 条候选路线 · {r["bytes"]/1_000_000:.2f} MB</p><p class="qa">WebGL2 · 手机横屏及竖屏模拟通过</p><div class="actions"><a class="primary" href="{p}">开始滑雪</a><a class="secondary" href="{p}" download="{esc(r["slug"])}.html">下载离线 HTML</a>{light}</div></div></article>')
     if template.count("<!-- RESORT_CARDS -->")!=1 or template.count("<!-- RESORT_COUNT -->")!=1:raise ValueError("lobby template anchors missing")
     return template.replace("<!-- RESORT_CARDS -->","\n".join(cards)).replace("<!-- RESORT_COUNT -->",str(len(rows)))
 

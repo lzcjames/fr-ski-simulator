@@ -1,0 +1,150 @@
+name: Galibier full-domain four-resort release candidate
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Engine v2 upstream integration"]
+    types: [completed]
+    branches: [master]
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/full-domain-lobby.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: full-domain-lobby-v212
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.id == 47057660695 && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LOCAL_RUN: '47057660695'
+      FULL_RUN: '47057660636'
+      EXPECTED_ENGINE: '609836f3ecaca8ac944b80faa1a577f8a8cbe767a162d1124f31d5ff9b1a2c55'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate exact trusted source runs and successful local regression jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json,os,subprocess
+          repo=os.environ['GITHUB_REPOSITORY']
+          def get(path):return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/actions/{path}']))
+          for key,path in [('FULL_RUN','.github/workflows/galibier-full-domain.yml'),('LOCAL_RUN','.github/workflows/engine-v2.yml')]:
+              run=get('runs/'+os.environ[key])
+              assert run['head_repository']['full_name']==repo and run['head_branch']=='master'
+              assert run['path'].split('@')[0]==path and run['head_sha']=='772c23d9f7f9b12efddd4c8fda11b445ed83be5d'
+              if key=='FULL_RUN':assert run['status']=='completed' and run['conclusion']=='success'
+              else:
+                  # Only reuse successful per-resort jobs from the exact tested run.
+                  jobs=get('runs/'+os.environ[key]+'/jobs?per_page=100')['jobs']
+                  for slug in ['alpe-d-huez','les-deux-alpes','val-thorens']:
+                      found=[j for j in jobs if j['name'].startswith('verify ('+slug+',')]
+                      assert len(found)==1 and found[0]['conclusion']=='success',slug+' full regression not complete'
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-v2-candidate'
+          path: .work/candidates
+          run-id: '47057660695'
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: galibier-full-domain-candidate
+          path: .work/full
+          run-id: '47057660636'
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-v2-pinned-upstream
+          path: .work/upstream
+          run-id: '47057660695'
+          github-token: ${{ github.token }}
+      - name: Substitute only the full-domain candidate and preserve existing evidence
+        run: |
+          set -euo pipefail
+          echo "$EXPECTED_ENGINE  .work/full/shared-v2.html" | sha256sum --check
+          rm -rf .work/candidates/galibier-thabor-v2-candidate
+          mv .work/full .work/candidates/galibier-thabor-v2-candidate
+          D=.work/candidates/galibier-thabor-v2-candidate
+          mv "$D/lift" "$D/lift-portrait"
+          test -f "$D/transfer/report.json"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('.work/candidates/galibier-thabor-v2-candidate')
+          a=list(p.rglob('coverage-audit.json'))
+          assert len(a)==1
+          r=json.loads(a[0].read_text())
+          assert r['retainedPisteSegments']==277 and r['retainedConnectionSegments']==8 and r['timedCandidates']==83
+          assert r['coverageCertified'] is False
+          print('Full-domain coverage is an explicitly uncertified candidate.')
+          PY
+      - name: Prepare pinned QA and software GPU
+        run: |
+          git clone https://github.com/awoele/ski-resort-to-game.git .work/skill
+          git -C .work/skill checkout --detach 4f64120bb085d1dc8f8978b9cb65cf7e9e92fcd1
+          CHROME=$(command -v google-chrome || command -v chromium)
+          test -n "$CHROME"
+          printf '#!/bin/bash\nexec "%s" --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n' "$CHROME" > .work/chrome
+          chmod +x .work/chrome
+          echo "CHROME_PATH=$PWD/.work/chrome" >> "$GITHUB_ENV"
+          echo "D=$PWD/.work/candidates/galibier-thabor-v2-candidate" >> "$GITHUB_ENV"
+      - name: Full-domain desktop first-person and equipment regression
+        run: node .work/skill/scripts/qa_html.mjs --html "$D/v2/galibier-thabor.html" --out "$D/features-desktop" --width 960 --height 540 --backend webgl2 --timeout 180 --probe scripts/v2_features_probe.js
+      - name: Full-domain mobile first-person and equipment regression
+        run: node .work/skill/scripts/qa_html.mjs --html "$D/v2/galibier-thabor.html" --out "$D/features-mobile" --width 390 --height 844 --mobile --backend webgl2 --timeout 180 --probe scripts/v2_features_probe.js
+      - name: Full-domain ordinary lift landscape regression
+        run: node .work/skill/scripts/qa_html.mjs --html "$D/v2/galibier-thabor.html" --out "$D/lift-landscape" --width 844 --height 390 --mobile --backend webgl2 --timeout 180 --probe scripts/mobile_lift_probe.js
+      - name: Independently reassemble all four exact games and validate evidence
+        run: |
+          python tests/test_shared_site.py -v
+          python scripts/build_v2_lobby.py --four --full-domain --upstream .work/upstream/avoriaz-current.review.html --artifacts .work/candidates --stage .work/stage --out .work/offline
+          python scripts/build_shared_site.py --input .work/offline --out .work/site
+          python scripts/build_shared_site.py --out .work/site --check-only
+          for script in .work/site/assets/*.js; do node --check "$script"; done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('.work/site')
+          c=json.loads((p/'catalog.json').read_text())
+          o=json.loads((p/'online-catalog.json').read_text())
+          assert len(c['resorts'])==4 and len(o['assets'])==3
+          assert all(r['engineRevision']=='2.1.2' for r in c['resorts'])
+          g=next(r for r in c['resorts'] if r['slug']=='galibier-thabor')
+          assert g['routes']==83 and g['grid']==[10,20,60] and g['coverageCertified'] is False and g['qa']['bidirectionalArmera'] is True
+          assert sum(r['routes'] for r in c['resorts'])==106
+          print('PASS: 106 candidate timed routes across four resorts, 83 in the linked-domain candidate.')
+          PY
+      - name: Verify actual four-resort HTTP cache
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME_PATH"
+          node scripts/check_shared_cache.mjs .work/site .work/cache-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-domain-lobby-qa
+          path: |
+            .work/candidates/galibier-thabor-v2-candidate/features-*/
+            .work/candidates/galibier-thabor-v2-candidate/lift-landscape/
+            .work/cache-qa/
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fr-ski-simulator-v2-full-domain-lobby
+          path: .work/site/
+          if-no-files-found: error
+          retention-days: 30

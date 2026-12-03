@@ -22,7 +22,9 @@ def main():
     p.add_argument("--stage",type=Path,required=True)
     p.add_argument("--four",action="store_true",help="require Galibier-Thabor and repaired-engine feature evidence")
     p.add_argument("--upstream",type=Path,help="pinned upstream for independent repaired template check")
+    p.add_argument("--full-domain",action="store_true",help="require Galibier full-domain profile and actual transfer evidence")
     a=p.parse_args()
+    if a.full_domain and not a.four:p.error("--full-domain requires --four")
     if a.four and not a.upstream:p.error("--four requires pinned --upstream")
     expected=EXPECTED|({"galibier-thabor"} if a.four else set())
     compiled=compile_engine(a.upstream.read_bytes()) if a.four else None
@@ -42,10 +44,11 @@ def main():
         if a.four:
             if meta.get("engineRevision")!=REVISION:raise ValueError("repair revision missing")
             data=decode_data(json.loads(re.search(r"^const AVZ_DATA = (.*);$",src,re.M)[1]))
-            cfg=load_config(Path("resorts")/slug/"config.json")
+            cfg=load_config(Path("resorts")/slug/("full-domain.json" if a.full_domain and slug=="galibier-thabor" else "config.json"))
             if pack_engine(compiled,data,cfg)!=src:raise ValueError("game differs from independently packed shared engine")
         modes=[("desktop",(960,540),False),("portrait",(390,844),True),("landscape",(844,390),True)]
         if a.four:modes += [("features-desktop",(960,540),False),("features-mobile",(390,844),True),("lift-portrait",(390,844),True),("lift-landscape",(844,390),True),("tablet",(1180,820),True)]
+        if a.full_domain and slug=="galibier-thabor":modes.append(("transfer",(844,390),True))
         for mode,size,mobile in modes:
             r=passed(d/mode)
             if (r["width"],r["height"])!=size or r["mobile"]!=mobile or r["bytes"]!=game.stat().st_size:raise ValueError("unexpected test dimensions or game size")
@@ -60,6 +63,11 @@ def main():
                 required={"Hidden away from station","Correct nearby lift","Hidden in menu","Board touch target hit test","Actual lift riding","Summit touch target hit test","Arrived near actual upper station","Simulation running"}
                 if not required<=checks.keys() or not all(checks[k] is True for k in required) or r.get("consoleErrors"):
                     raise ValueError("missing actual mobile lift interaction evidence")
+            if mode=="transfer":
+                checks={c["label"]:c["passed"] for c in r["probe"]["checks"]}
+                required={"Full mapped piste inventory","Single physical bidirectional Arméra lift","Native Arméra ride forward","Native Arméra ride reverse","Arrival at opposite valley station forward","Arrival at opposite valley station reverse","Simulation ready after both transfers"}
+                if not required<=checks.keys() or not all(checks[k] is True for k in required) or r.get("consoleErrors"):
+                    raise ValueError("missing full-domain transfer evidence")
             if mode=="tablet":
                 checks={c["label"]:c["passed"] for c in r["probe"]["checks"]}
                 required={"iPadOS desktop UA and touch detected","Fresh iPad starts automatic balanced or lower","Actual FPS metrics exposed","FPS meter visible","60 FPS selectable","Explicit high remains available","Auto restores safe iPad tier","30 FPS selectable","Resolution governor lowers capped target pixels","Ready after settings changes"}
@@ -70,7 +78,7 @@ def main():
             shutil.copytree(d/mode,dst)
             shutil.copyfile(game,dst/game.name)
     a.out.mkdir(parents=True)
-    rows=collect(a.stage,Path("resorts"),a.out)
+    rows=collect(a.stage,Path("resorts"),a.out,full_domain=a.full_domain)
     for r in rows:
         r["engineVersion"]=2;r["engineSha256"]=engine_sha;r["upstreamSha256"]=UPSTREAM_SHA
         if a.four:r["engineRevision"]=REVISION;r["qa"]["firstPersonDesktop"]=True;r["qa"]["firstPersonMobile"]=True;r["qa"]["liftPortrait"]=True;r["qa"]["liftLandscape"]=True;r["qa"]["tabletPerformance"]=True
