@@ -5,7 +5,7 @@ on:
       release_sha:
         description: Exact validated vercel-release commit
         required: true
-        default: 'ffccbff5a5d4de0443cc0aabef4f8c35c25916d8'
+        default: '316de1b280b319c890ef8e19a9591d2c15acf5a2'
         type: string
   push:
     branches: [master]
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      RELEASE_SHA: ${{ inputs.release_sha || 'ffccbff5a5d4de0443cc0aabef4f8c35c25916d8' }}
+      RELEASE_SHA: ${{ inputs.release_sha || '316de1b280b319c890ef8e19a9591d2c15acf5a2' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
