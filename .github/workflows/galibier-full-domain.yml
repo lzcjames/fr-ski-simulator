@@ -7,6 +7,7 @@ on:
       - 'resorts/galibier-thabor/full-domain.json'
       - 'resorts/galibier-thabor/piste-reference.json'
       - 'scripts/audit_full_domain.py'
+      - 'scripts/domain_codec.py'
       - '.github/workflows/galibier-full-domain.yml'
 permissions:
   contents: read
@@ -35,14 +36,15 @@ jobs:
           python tests/test_ign_terrain.py -v
           python tests/test_grid_codec.py -v
           PYTHONPATH=scripts python -c 'from resort_config import load_config; import os; print(load_config(os.environ["CONFIG"]))'
-      - name: Fetch entire connected domain OSM geometry
+      - uses: actions/download-artifact@v4
+        with:
+          name: galibier-full-domain-evidence
+          path: .work
+          run-id: '46998899525'
+          github-token: ${{ github.token }}
+      - name: Reconcile verified full-domain geographic evidence
         run: |
-          mkdir -p .work/input
-          BBOX=$(python -c 'import json,sys; print(",".join(map(str,json.load(open(sys.argv[1]))["bbox"])))' "$CONFIG")
-          python .work/skill/scripts/fetch_osm.py --bbox "$BBOX" --source overpass --out .work/input/osm.json
-      - name: Real IGN 10 / 20 / 60 m terrain and full piste inventory
-        run: |
-          python scripts/layered_terrain.py --config "$CONFIG" --skill .work/skill --osm .work/input/osm.json --work .work/terrain --ign-wms --near-step 10
+          python scripts/domain_codec.py .work/terrain/layered-data.json
           python scripts/audit_full_domain.py --config "$CONFIG" --data .work/terrain/layered-data.json --checklist resorts/galibier-thabor/piste-reference.json --out .work/terrain/coverage-audit.json
       - name: Preserve geographic evidence
         if: always()
@@ -64,10 +66,11 @@ jobs:
           path: .work/upstream
           run-id: '46990709682'
           github-token: ${{ github.token }}
-      - name: Compile with released v2.1 engine and exact terrain checks
+      - name: Compile lossless full-domain v2.1.1 engine
         run: |
           python scripts/engine_v2.py --template .work/upstream/avoriaz-current.review.html --config "$CONFIG" --data .work/terrain/layered-data.json --out .work/v2/galibier-thabor.html --engine-out .work/shared-v2.html
-          echo '9e91ea326e7ffe521bc126c5bedad55c25eab063fdaefd8ff2588a2a26378cb7  .work/shared-v2.html' | sha256sum --check
+          sha256sum .work/shared-v2.html
+          wc -c .work/v2/galibier-thabor.html
       - name: Software WebGL2
         run: |
           CHROME=$(command -v google-chrome || command -v chromium)

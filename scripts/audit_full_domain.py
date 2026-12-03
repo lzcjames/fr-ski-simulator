@@ -29,15 +29,18 @@ def main():
     for x in down:
         if x.get("n"):byname[norm(x["n"])].append(x)
     names=Counter(norm(n) for ns in ref["sectors"].values() for n in ns)
+    aliases=ref.get('candidateAliases',{})
     rows=[]
     for sector,ns in ref["sectors"].items():
         for name in ns:
             hits=byname[norm(name)]
+            alias=aliases.get(name) if not hits else None
+            if alias:hits=byname[norm(alias)]
             usable=[x for x in hits if x["id"] in keep]
             clipped=any(x.get("clipped") for x in hits)
             status=("missing-name" if not hits else "no-classified-geometry" if not usable else
-                    "boundary-review" if clipped else "sector-review" if names[norm(name)]>1 else "name-match")
-            rows.append(dict(sector=sector,name=name,status=status,osmIds=sorted({x["osmId"] for x in hits}),
+                    "boundary-review" if clipped else "sector-review" if names[norm(name)]>1 else "alias-review" if alias else "name-match")
+            rows.append(dict(sector=sector,name=name,status=status,candidateAlias=alias,osmIds=sorted({x["osmId"] for x in hits}),
                 fragments=len(hits),retainedFragments=len(usable),mappedKm=round(sum(length(x["p"]) for x in usable)/1000,3),
                 timedCandidate=any(x["osmId"] in races for x in usable)))
     counts=Counter(r["status"] for r in rows)

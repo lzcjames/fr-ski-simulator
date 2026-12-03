@@ -100,5 +100,21 @@
       "STADE SLALOM 1800",
       "CHOULET"
     ]
+  },
+  "candidateAliases": {
+    "GENTIANES": "Gentiane",
+    "MULOTS": "Mulot",
+    "JOUBARBE": "Jourbarbe",
+    "AIRELLES": "Les Airelles",
+    "GENEVRIERS": "Genévrier",
+    "LA MINE": "Mine",
+    "LES ARCOSSES": "Arcosses",
+    "PLAN PALAIS": "Stade de Plan Palais",
+    "SAUSSETTE": "Saucette",
+    "NEUVACHE BAS": "Neuvache",
+    "NEUVACHE HAUT": "Neuvache",
+    "CHAUDANNES": "Chaudanne",
+    "CYCLAMENS": "Cyclamen",
+    "CHOULET": "Grand Choulet"
   }
 }
